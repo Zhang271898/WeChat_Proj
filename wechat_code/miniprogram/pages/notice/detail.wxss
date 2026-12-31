@@ -1,0 +1,25 @@
+@import "shared.wxss";
+.heading { font-size:39rpx; line-height:1.4; }
+.icon { width:60rpx; height:60rpx; }
+.facts { background:#f5f8fd; border-radius:20rpx; padding:16rpx 22rpx; margin:26rpx 0; }
+.fact { display:flex; font-size:26rpx; padding:7rpx 0; }
+.fact > text { color:#657b95; width:86rpx; }
+.desc { white-space:pre-wrap; line-height:1.8; }
+.meter { background:#e9f0fc; border-radius:12rpx; height:14rpx; margin:20rpx 0; }
+.meter view { background:#3474de; border-radius:12rpx; height:100%; }
+.manage { display:flex; gap:12rpx; }
+.manage button { flex:1; font-size:25rpx; padding:20rpx 4rpx; }
+.report { text-align:center; padding:16rpx; }
+.fav { min-width:180rpx; text-align:center; color:#245ab9; padding:20rpx 0; }
+
+.warn {color:#955117; background:#fff5e3; padding:18rpx; border-radius:16rpx; margin-top:16rpx; font-size:26rpx;}
+.counts {display:flex; padding-top:20rpx; text-align:center; color:#637894; font-size:25rpx;}
+.counts > view { flex:1; }
+.num {font-size:41rpx;font-weight:700;color:#173c68;}
+.num.blue {color:#215dd7;}
+.person {padding:20rpx 0; border-top:1rpx solid #edf1f6;}
+.name {font-weight:600;}
+.remove {padding:10rpx 0 10rpx 24rpx; font-size:25rpx; color:#ae4033;}
+.person button {margin-top:16rpx; padding:15rpx 0;}
+.pick {padding:16rpx 12rpx; font-size:26rpx; background:#f2f6fc; color:#245ab9; border-radius:14rpx;}
+.tab {font-size:25rpx;}

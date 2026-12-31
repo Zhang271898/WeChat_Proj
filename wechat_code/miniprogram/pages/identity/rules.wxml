@@ -1,0 +1,25 @@
+<view class="wrap" wx:if="{{draft}}">
+  <view class="between"><view class="heading">协作规则</view><text class="tag">当前版本 V{{version}}</text></view>
+  <view class="note">{{effective}} 起生效，已有活动保留原规则</view>
+  <view class="card pad">
+    <view class="title">{{admin?'编辑草稿':'当前设置'}}</view>
+    <view class="label">规则名称</view>
+    <input disabled="{{!admin||busy}}" maxlength="40" value="{{draft.name}}" bindinput="edit" data-key="name"/>
+    <view class="label">候补邀请有效时间（分钟）</view>
+    <input disabled="{{!admin||busy}}" type="number" value="{{draft.inviteMinutes}}" bindinput="edit" data-key="inviteMinutes"/>
+    <view class="line pad"><text>到场核验</text><text>发起人核验</text></view>
+    <view class="line"><text>超时释放名额</text><switch color="#215dd7" checked="{{draft.confirmRelease}}" disabled="{{!admin||busy}}" data-key="confirmRelease" bindchange="edit"/></view>
+    <view class="line"><text>允许合办建议</text><switch color="#215dd7" checked="{{draft.allowMerge}}" disabled="{{!admin||busy}}" data-key="allowMerge" bindchange="edit"/></view>
+    <button class="pad" wx:if="{{admin}}" bindtap="preview" disabled="{{busy}}">检查并预览</button>
+    <block wx:if="{{preview}}">
+      <view class="note pad">{{preview.summary}}</view>
+      <view class="note" wx:for="{{preview.issues}}" wx:key="*this">{{item}}</view>
+      <button class="primary pad" wx:if="{{!preview.issues.length}}" disabled="{{busy}}" bindtap="apply">启用新版本</button>
+    </block>
+  </view>
+  <view class="card" wx:if="{{admin && version>1}}">
+    <view class="title">恢复历史版本</view>
+    <input class="pad" type="number" placeholder="请输入旧版本号" value="{{restore}}" bindinput="fill"/>
+    <button class="pad" bindtap="apply" data-mode="restore" disabled="{{busy||!restore}}">恢复为新版本</button>
+  </view>
+</view>

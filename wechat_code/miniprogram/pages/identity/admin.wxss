@@ -1,0 +1,41 @@
+.pill.status-active {
+  color: #087658;
+  background: #e3f7ef;
+}
+.pill.status-rejected {
+  color: #905615;
+  background: #fff3d9;
+}
+.pill.status-blocked {
+  color: #a43639;
+  background: #fff0ec;
+}
+.member-search {
+  margin-top: 24rpx;
+  padding: 0 22rpx;
+  border-radius: 24rpx;
+  background: white;
+  box-shadow: 0 4rpx 18rpx rgba(36, 77, 112, .04);
+}
+.member-search image {
+  width: 38rpx;
+  height: 38rpx;
+}
+.member-search input {
+  width: 0;
+  min-width: 0;
+  flex: 1;
+  padding: 0 16rpx;
+  background: transparent;
+  font-size: 26rpx;
+}
+.member-search .clear {
+  flex: none;
+  width: 92rpx;
+  padding: 20rpx 0;
+  font-size: 25rpx;
+  background: transparent;
+}
+.tabs .tab {
+  padding: 17rpx 0;
+}

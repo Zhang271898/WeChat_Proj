@@ -1,0 +1,61 @@
+<view class="wrap board">
+  <view class="between">
+    <view><view class="heading">活动与互助</view><view class="note">{{orgName}} · {{pending?pending+' 项待处理':'暂无待办'}}</view></view>
+    <button class="primary small publish" catchtap="openService" data-url="edit" disabled="{{!loaded || busy}}">＋ 发布</button>
+  </view>
+  <view class="row sections">
+    <view wx:for="{{tabs}}" wx:key="*this" class="section {{tab===index?'chosen':''}}" data-i="{{index}}" catchtap="switchTab">{{item}}<text wx:if="{{index===4 && pending}}" class="dot"></text></view>
+  </view>
+  <view wx:if="{{tab===2}}" class="tabs scopes">
+    <view wx:for="{{scopes}}" wx:key="*this" class="tab {{scope===index?'selected':''}}" data-i="{{index}}" catchtap="scope">{{item}}</view>
+  </view>
+  <view class="row lookup">
+    <image src="/assets/search.svg"/><input class="grow" adjust-position="{{false}}" maxlength="40" placeholder="搜活动、求助、发布人或地点" value="{{word}}" bindinput="search" confirm-type="search"/>
+    <view wx:if="{{word}}" catchtap="clear" class="clear blue">清空</view>
+    <view wx:if="{{tab!==2 || scope!==2}}" class="calendarToggle blue" catchtap="calendar">{{calendar?'收起日历':'看日历'}}</view>
+  </view>
+  <view class="between choices">
+    <picker wx:for="{{filters}}" wx:key="key" range="{{item.options}}" value="{{item.index}}" bindchange="pick" data-key="{{item.key}}">
+      <view class="choice {{item.index?'blue':''}}">{{item.label}}<text>▾</text></view>
+    </picker>
+  </view>
+  <view class="card calendar" wx:if="{{calendar}}">
+    <view class="between dates">
+      <picker mode="date" value="{{day || today}}" bindchange="pickDay"><view class="picker">{{dayLabel}} ﹀</view></picker>
+      <view class="blue" wx:if="{{day}}" data-day="" catchtap="selectDay">清除日期</view>
+      <view class="note" wx:else>仅看定时活动</view>
+    </view>
+    <view class="between">
+      <view wx:for="{{days}}" wx:key="key" data-day="{{item.key}}" class="day {{day===item.key?'focus':''}} {{today===item.key?'today':''}}" catchtap="selectDay">
+        <view>{{item.label}}</view><view class="num">{{item.num}}</view><view class="mark {{item.has?'has':''}}"></view>
+      </view>
+    </view>
+  </view>
+  <view class="between note summary" wx:if="{{loaded}}">
+    <view>共 {{rows.length}} 条 <text class="blue reset" wx:if="{{filtered}}" catchtap="reset">重置筛选</text></view>
+    <text wx:if="{{schedule}}">按活动时间排列</text>
+    <picker wx:else range="{{sorts}}" value="{{sort}}" data-key="sort" bindchange="pick"><view class="order">⇅  {{sorts[sort]}}</view></picker>
+  </view>
+  <view class="card post" wx:for="{{rows}}" wx:key="id" catchtap="openService" hover-class="pressed" data-url="detail?id={{item.id}}">
+    <view class="row gap">
+      <image class="icon" src="{{item.icon}}"/>
+      <view class="grow"><view class="row gap"><text class="cat {{item.tone}}">{{item.category}}</text><text class="status {{item.open?'available':''}}">{{item.status}}</text><text wx:if="{{item.phase && item.phase!==item.status && item.phase!=='招募中'}}" class="status">{{item.phase}}</text></view>
+        <view class="postTitle break">{{item.title}}</view></view>
+      <view class="star {{item.starred?'gold':''}}" catchtap="star" data-id="{{item.id}}" aria-label="{{item.starred?'取消收藏':'收藏'}}">{{item.starred?'★':'☆'}}</view>
+    </view>
+    <view class="facts">{{item.when}}　·　{{item.area}}</view>
+    <view class="between foot">
+      <view class="note grow">{{item.author}}<text wx:if="{{item.sample}}"> · 示例</text><text wx:if="{{item.agent}}"> · {{item.agent}}代发</text><text wx:if="{{item.label}}" class="blue"> · {{item.label}}</text></view>
+      <view class="row gap" wx:if="{{item.capacity}}"><view class="track"><view style="width:{{item.percent}}%"></view></view><text class="number">报名 {{item.signed}}/{{item.capacity}}</text></view>
+      <text class="number" wx:else>{{item.signed}} 人响应</text>
+    </view>
+    <view class="note" wx:if="{{schedule && item.capacity}}">已确认 {{item.confirmed}} 人 · 候补 {{item.waiting}} 人</view>
+    <view class="hint" wx:if="{{item.conflict || item.brief}}">{{item.conflict?'与其他活动时间冲突':item.brief}}</view>
+  </view>
+  <view class="empty" wx:if="{{loaded && !rows.length}}">
+    <view>{{filtered?'没有符合条件的内容':tab===2 && scope===2?'你还没有响应求助':empty[tab]}}</view>
+    <button wx:if="{{filtered}}" class="small pad" catchtap="reset">重置筛选</button>
+    <button wx:elif="{{tab}}" class="small pad" catchtap="switchTab" data-i="0">去广场看看</button>
+  </view>
+  <button wx:if="{{!loaded && !busy}}" bindtap="reload">重新加载</button>
+</view>

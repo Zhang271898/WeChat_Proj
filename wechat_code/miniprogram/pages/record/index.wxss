@@ -1,0 +1,104 @@
+.subtitle,
+.training,
+.detail {
+  font-size: 26rpx;
+}
+.subtitle {
+  margin: 6rpx 0 24rpx;
+}
+.training {
+  padding: 19rpx 23rpx;
+  border-radius: 20rpx;
+  background: #fff4db;
+  margin: 14rpx 0 22rpx;
+}
+.training .note {
+  margin-top: 10rpx;
+}
+.score {
+  background: linear-gradient(115deg, #173e77, #245fd0);
+  color: #fff;
+  border-radius: 30rpx;
+  padding: 26rpx 32rpx 30rpx;
+  font-size: 27rpx;
+}
+.category {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 40rpx;
+  padding: 8rpx 18rpx;
+  font-size: 25rpx;
+}
+.rate {
+  font-size: 68rpx;
+  font-weight: 700;
+  line-height: 1.2;
+  margin: 0 0 24rpx;
+}
+.numbers {
+  display: flex;
+  border-top: 1rpx solid rgba(255, 255, 255, 0.23);
+  padding-top: 20rpx;
+}
+.numbers > view {
+  flex: 1;
+  text-align: center;
+  font-size: 24rpx;
+  color: #dfebff;
+}
+.numbers > view + view {
+  border-left: 1rpx solid rgba(255, 255, 255, 0.18);
+}
+.numbers > view > view {
+  font-size: 35rpx;
+  font-weight: 600;
+  line-height: 1.25;
+  color: white;
+}
+.tip {
+  margin: 17rpx 4rpx;
+}
+.symbol {
+  width: 40rpx;
+  height: 40rpx;
+}
+.name {
+  margin: 14rpx 0 4rpx;
+}
+.info,
+.history {
+  font-size: 27rpx;
+  line-height: 1.8;
+}
+.info {
+  border-top: 1rpx solid #eef2f7;
+  margin-top: 20rpx;
+  padding-top: 18rpx;
+}
+.history {
+  margin-top: 14rpx;
+  padding: 20rpx 24rpx;
+  border-radius: 18rpx;
+  background: #f5f8fc;
+}
+.history .time {
+  margin-top: 10rpx;
+}
+.see {
+  font-size: 26rpx;
+  padding: 12rpx 0;
+}
+.blank {
+  text-align: center;
+  padding: 52rpx 36rpx;
+}
+.blank .note {
+  margin-top: 14rpx;
+}
+.pic {
+  margin: 12rpx 0;
+  display: block;
+}
+.pill.danger {
+  color: #ad393a;
+  background: #fff0ec;
+}

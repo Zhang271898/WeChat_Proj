@@ -1,0 +1,2 @@
+.dock { position:fixed; bottom:0; left:0; right:0; padding:20rpx 32rpx calc(20rpx + env(safe-area-inset-bottom)); background:#fff; z-index:5; box-shadow:0 -5rpx 30rpx #1934540c; }
+.dock button { width:100%; }

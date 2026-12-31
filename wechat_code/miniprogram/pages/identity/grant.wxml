@@ -1,0 +1,17 @@
+<view class="wrap">
+  <view class="heading">代发授权</view>
+  <view class="note">限本圈内代发通知，不含代确认、查看认证材料等权限。</view>
+  <view class="card pad">
+    <view class="title">选择代发人</view>
+    <input class="pad" placeholder="粘贴对方的用户编号" value="{{agentId}}" bindinput="input"/>
+    <view class="note pad">请对方在“我的”中复制编号。{{demo?'演示可用 u02 或 u04（青禾校园）。':''}}</view>
+    <picker range="{{days}}" value="{{day}}" bindchange="change"><view class="line"><text>授权期限</text><text>{{days[day]}}　›</text></view></picker>
+    <button class="primary pad" bindtap="save" disabled="{{busy||!agentId}}">确认授权</button>
+  </view>
+  <view class="title">生效中（{{items.length}}）</view>
+  <view wx:if="{{!items.length}}" class="empty">暂无有效的代发授权</view>
+  <view class="card pad between gap" wx:for="{{items}}" wx:key="grantId">
+    <view class="grow break">{{item.agentId}}<view class="note">{{item.end}} 到期</view></view>
+    <button class="danger small" disabled="{{busy}}" data-id="{{item.grantId}}" data-agent="{{item.agentId}}" bindtap="save">撤销</button>
+  </view>
+</view>
