@@ -1,0 +1,35 @@
+@import '../notice/shared.wxss';
+.name {
+  font-weight: 600;
+}
+.reason {
+  font-size: 24rpx;
+  color: #4d6a8f;
+  margin-top: 8rpx;
+  line-height: 1.6;
+}
+.dangerText {
+  color: #ad393a;
+}
+.host {
+  flex: 1;
+  min-width: 160rpx;
+  text-align: center;
+  padding: 14rpx 0;
+  border-radius: 40rpx;
+  background: #eef3f9;
+  color: #33527a;
+  font-size: 26rpx;
+}
+.host.chosen {
+  background: #183c68;
+  color: #fff;
+  font-weight: 600;
+}
+.hosts {
+  flex-wrap: wrap;
+}
+.num {
+  width: 200rpx;
+  text-align: right;
+}

@@ -1,0 +1,64 @@
+<view class="wrap">
+  <view class="heading">合办协作</view>
+  <view class="note pad">发布时打开「允许合办建议」，系统会自动匹配同圈相似活动并通知各方。也可以手动查找。</view>
+  <block wx:if="{{pending.length}}">
+    <view class="between pad"><text class="title">待我回复</text><text class="tag">{{pending.length}} 条系统推荐</text></view>
+    <view class="card pad" wx:for="{{pending}}" wx:key="id" data-id="{{item.id}}" catchtap="openDetail">
+      <view class="between gap"><text class="name grow break">{{item.title}}</text><text class="tag">匹配度 {{item.recommendation.score}}%</text></view>
+      <view class="note pad">{{item.sourceCount}} 场 · {{item.place}} · 时段重合 {{item.recommendation.minutes}} 分钟</view>
+      <view wx:if="{{item.benefit}}" class="reason">可参与 {{item.benefit.count}} 人 · 建议最低 {{item.benefit.minimum}} 人{{item.benefit.gain?' · 预计新增参与 '+item.benefit.gain+' 人':''}}</view>
+      <view class="between pad"><text class="note">{{item.due}} 前回复</text><text class="blue">查看并回复　›</text></view>
+    </view>
+  </block>
+
+  <button class="pad" wx:if="{{!ready && !busy}}" catchtap="reload">重新加载</button>
+  <view class="card pad" wx:if="{{ready && !base}}">
+    <view class="title">手动查找合办伙伴</view>
+    <view class="note">仅显示本人发起、开放招募、允许合办且未截止的活动。</view>
+    <view wx:if="{{!mine.length}}" class="empty">暂无符合条件的活动。可先在「协作规则」中允许合办，再发布活动并打开「允许合办建议」。</view>
+    <view wx:for="{{mine}}" wx:key="id" class="line" data-id="{{item.id}}" catchtap="select">
+      <view class="grow">
+        <view class="name break">{{item.title}}</view>
+        <view class="note">{{item.when}} · {{item.place}} · {{item.category}}</view>
+        <view class="note">已报名 {{item.signed}}/{{item.capacity}} · 最低 {{item.minimum}} 人 · 还缺 {{item.gap}} 人</view>
+      </view>
+      <text class="blue">查找可合办 ›</text>
+    </view>
+  </view>
+
+  <block wx:if="{{base}}">
+    <view class="card">
+      <view class="between">
+        <text class="title break grow">{{base.title}}</text>
+        <text class="pill" catchtap="closeBase">换一条 ﹀</text>
+      </view>
+      <view class="note pad">{{base.when}} · {{base.place}} · {{base.category}}</view>
+      <view class="note">已报名 {{base.signed}}/{{base.capacity}} · 最低 {{base.minimum}} 人 · 还缺 {{base.gap}} 人 · 截止 {{base.due}}</view>
+    </view>
+
+    <view class="between pad"><text class="title">可合办的需求</text><text class="note">{{candidates.length}} 条</text></view>
+    <view class="empty" wx:if="{{!candidates.length}}">暂未找到满足所有条件的新伙伴。已在协商或合办后没有新增报名和条件变化的组合会被过滤。</view>
+    <view class="card" wx:for="{{candidates}}" wx:key="noticeId" data-i="{{index}}" catchtap="pick">
+      <view class="between">
+        <text class="title break grow">{{item.title}}</text>
+        <text class="{{item.picked?'tag':'pill'}}">{{item.picked?'已选':'选择'}}</text>
+      </view>
+      <view class="note pad">候选 {{index+1}} · {{item.when}}</view>
+      <view wx:if="{{item.recommendationId}}" class="blue pad" catchtap="openDetail" data-id="{{item.recommendationId}}">已有系统推荐，直接回复　›</view>
+      <view class="note">可参与 {{item.benefit.count}} 人 · 建议最低 {{item.benefit.minimum}} 人 · 岗位缺口 {{item.benefit.roleGap}} 人</view>
+      <view class="reason">时段重合 {{item.overlapMinutes}} 分钟 · 可用名额上限 {{item.capacity}} 人</view>
+      <view class="blue" wx:if="{{item.benefit.gain}}">预计新增参与 {{item.benefit.gain}} 人</view>
+    </view>
+    <button class="primary pad" disabled="{{!picked || busy}}" bindtap="submit">发起合办（{{picked}}/4）</button>
+  </block>
+
+  <view class="between pad"><text class="title">我的合办建议</text><text class="note">{{rows.length}} 条</text></view>
+  <view class="empty" wx:if="{{!rows.length}}">{{pending.length?'待回复的推荐已显示在上方':'还没有合办建议'}}</view>
+  <view class="card" wx:for="{{rows}}" wx:key="id" data-id="{{item.id}}" catchtap="openDetail">
+    <view class="between"><text class="title break grow">{{item.title}}</text><text class="pill">{{item.stateLabel}}</text></view>
+    <view wx:if="{{item.recommendation}}" class="blue pad">系统推荐 · 匹配度 {{item.recommendation.score}}% {{item.state==='pending'?' · 已同意，等待其他负责人回复':''}}</view>
+    <view class="note pad">{{item.when}} · {{item.place}}</view>
+    <view class="note">{{item.sourceCount}} 个来源 · 去重意向 {{item.distinctIntentions}} 人 · 最低 {{item.minimum}} 人{{item.gap?' · 仍缺 '+item.gap+' 人':''}} · 同意转场 {{item.transferYes}} 人</view>
+    <view class="note">{{item.deadline}} · 查看协商 ›</view>
+  </view>
+</view>

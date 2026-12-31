@@ -1,0 +1,28 @@
+{
+  "pages": [
+    "pages/identity/index",
+    "pages/identity/detail",
+    "pages/identity/admin",
+    "pages/identity/rules",
+    "pages/identity/grant",
+    "pages/notice/index",
+    "pages/notice/edit",
+    "pages/notice/detail",
+    "pages/event/index",
+    "pages/event/detail",
+    "pages/record/index",
+    "pages/merge/index",
+    "pages/merge/detail"
+  ],
+  "window": {
+    "navigationBarTitleText": "聚力同圈",
+    "navigationBarBackgroundColor": "#f5f8fc",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f5f8fc",
+    "enablePullDownRefresh": true,
+    "backgroundTextStyle": "dark"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

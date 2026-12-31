@@ -1,0 +1,38 @@
+<view class="wrap">
+  <view class="heading">成员管理</view><view class="note">审核结果会发送到申请人的站内消息。</view>
+  <view class="row member-search">
+    <image src="/assets/search.svg" aria-hidden="true"/>
+    <input class="grow" placeholder="{{tab===0?'搜索全圈成员昵称或用户编号':'搜索当前分类的昵称或用户编号'}}" value="{{keyword}}"
+      maxlength="64" confirm-type="search" adjust-position="{{false}}" bindinput="search" bindconfirm="confirmSearch"/>
+    <button class="clear" hidden="{{!keyword}}" catchtap="clearSearch" aria-label="清空搜索">清空</button>
+  </view>
+  <view class="tabs">
+    <view wx:for="{{names}}" wx:key="*this" class="tab {{tab===index?'selected':''}}" catchtap="filter" data-i="{{index}}">{{item}}</view>
+  </view>
+  <view class="card" wx:for="{{items}}" wx:key="key">
+    <view class="between gap">
+      <text class="title grow break">{{item.displayName}}</text>
+      <text class="pill status-{{item.membership.status}}">{{item.statusLabel}}</text>
+    </view>
+    <view wx:if="{{item.membership.role==='admin'}}" class="note blue">管理员</view>
+    <view class="note break">{{item.membership.userId}}</view>
+    <view class="pad break" wx:if="{{item.statement}}">{{item.statement}}</view>
+    <view class="note pad break" wx:if="{{item.membership.reason}}">{{item.membership.reason}}</view>
+    <view class="row gap pad" wx:if="{{item.fileIds && item.fileIds.length}}">
+      <button wx:for="{{item.fileIds}}" wx:for-item="fid" wx:key="*this" class="small" data-id="{{fid}}" catchtap="preview">图片 {{index+1}}</button>
+    </view>
+    <view class="row gap pad" wx:if="{{item.membership.status==='pending'}}">
+      <button class="grow" catchtap="decide" data-member-id="{{item.key}}" data-op="reject" disabled="{{busy}}">退回</button>
+      <button class="primary grow" catchtap="decide" data-member-id="{{item.key}}" data-op="approve" disabled="{{busy}}">同意加入</button>
+    </view>
+    <button wx:if="{{item.membership.status==='active' && item.membership.role!=='admin'}}" class="danger small pad" data-member-id="{{item.key}}" data-op="block" catchtap="decide" disabled="{{busy}}">暂停权限</button>
+    <button wx:if="{{item.membership.status==='blocked'}}" class="small pad" data-member-id="{{item.key}}" data-op="restore" catchtap="decide" disabled="{{busy}}">恢复权限</button>
+  </view>
+  <view wx:if="{{loading}}" class="loading">正在读取…</view>
+  <button wx:elif="{{failed}}" bindtap="confirmSearch">重新加载</button>
+  <view wx:elif="{{!items.length}}" class="empty">
+    {{searching?'没有匹配的成员':(tab===0?'本圈暂无成员':'此分类暂无成员')}}
+    <view class="note" wx:if="{{searching}}">{{tab===0?'请检查昵称或用户编号':'试试切换到“全部”搜索'}}</view>
+  </view>
+  <button wx:elif="{{cursor}}" bindtap="more">加载更多</button>
+</view>

@@ -1,0 +1,134 @@
+<view class="wrap" wx:if="{{m}}">
+  <view class="between"><view class="heading">合办协商</view><text class="{{m.state==='activated'?'tag':'pill'}}">{{m.stateLabel}}</text></view>
+  <view class="note pad">{{m.category}} · {{m.area}} · {{m.recommendation?'系统推荐':m.my.isHost?'我是主办人':m.my.createdByMe?'我发起的':m.my.organizer?'我参与的协商':'我的转场'}}</view>
+  <view wx:if="{{m.recommendation}}" class="card pad">
+    <view class="between"><text class="title">{{m.state==='pending'?'是否愿意合办？':'推荐依据'}}</text><text class="tag">匹配度 {{m.recommendation.score}}%</text></view>
+    <view class="pad break">{{m.recommendation.topic?'共同主题 · '+m.recommendation.topic:'通知内容相似'}} · {{m.place}}</view>
+    <view class="note">共同时间 {{m.matchedWhen}}，重合 {{m.recommendation.minutes}} 分钟</view>
+    <view class="reason">{{m.sourceCount>2?'按共同时间计算，取组内最低分':'推荐时评分'}} · 内容 {{m.recommendation.parts.content}}/30　时间 {{m.recommendation.parts.time}}/25　地点 {{m.recommendation.parts.place}}/20　类别 {{m.recommendation.parts.category}}/15　互补 {{m.recommendation.parts.complement}}/10</view>
+    <block wx:if="{{m.state==='pending'}}">
+      <view class="note pad">各方都有意合办后，由{{m.coordinator?'你':'先发布的负责人'}}拟定方案，再共同确认。任一方拒绝或超时，原活动照常进行。</view>
+      <view class="note">{{m.deadline}} 前回复</view>
+      <view wx:if="{{m.canReply}}" class="row gap pad">
+        <button class="grow primary" disabled="{{busy}}" data-decision="agree" catchtap="reply">有意合办</button>
+        <button class="grow" disabled="{{busy}}" data-decision="reject" catchtap="reply">暂不考虑</button>
+      </view>
+      <view wx:else class="blue pad">已同意协商，等待其他负责人回复</view>
+    </block>
+    <view wx:elif="{{m.state==='agreed'}}" class="blue pad">{{m.canConfirm?'各方都有意合办，请在下方拟定方案。':'各方都有意合办，等待其他负责人拟定方案。'}}</view>
+  </view>
+  <view wx:if="{{m.benefit}}" class="card pad">
+    <view class="between"><text class="title">{{m.sourceCount}} 场合办预估</text><text class="tag">{{m.benefit.ready?'人数与岗位满足':'待协调'}}</text></view>
+    <view class="pad">可参与 {{m.benefit.count}} 人 · {{m.config?'方案':'建议'}}最低 {{m.benefit.minimum}} 人</view>
+    <view class="note">各场原人数缺口合计 {{m.benefit.originalGap}} 人，合办后还缺 {{m.benefit.gap}} 人。</view>
+    <view class="blue pad" wx:if="{{m.benefit.gain}}">原先人数或岗位不足的场次中，预计有 {{m.benefit.gain}} 人可参加。</view>
+    <view class="dangerText" wx:if="{{m.benefit.roleGap}}">必要岗位还缺 {{m.benefit.roleGap}} 人</view>
+    <view class="dangerText" wx:if="{{m.benefit.duplicates}}">存在重复报名，请先核对原场名额。</view>
+    <view class="dangerText" wx:if="{{m.benefit.excess}}">超出名额 {{m.benefit.excess}} 人，需协调转场意愿。</view>
+    <view class="note pad">按正式报名去重，剔除日程冲突。建议最低人数取单场最高要求与必要岗位总数中的较大值，须各方确认。实际成行看新场确认结果。</view>
+    <view class="note" wx:if="{{m.recommendation && m.recommendation.limited}}">多场组合仅比较本次匹配度最高的 12 条候选。</view>
+  </view>
+  <view class="card pad" wx:if="{{m.risk}}">
+    <view class="between"><text class="title">到场风险提示</text><text class="pill">仅负责人可见</text></view>
+    <view class="pad">{{m.risk.basis}} {{m.risk.count}} 人 · 最低 {{m.minimum}} 人</view>
+    <block wx:if="{{m.risk.available}}">
+      <view class="blue pad">按历史到场率估算，预计到场约 {{m.risk.expected}} 人</view>
+      <view class="note">本圈同类活动 {{m.risk.events}} 场、{{m.risk.samples}} 人次，加权到场率 {{m.risk.rate}}%。</view>
+    </block>
+    <view class="reason" wx:else>至少需要 3 场、3 名不同成员、6 条有效记录才估算。</view>
+    <view class="pad">{{m.risk.hint}}</view>
+    <view class="note pad">仅参考近一年已结案记录，权重每 90 天减半。复核中的记录暂不计入，结果不影响报名和转场资格。</view>
+  </view>
+  <view class="card pad">
+    <view class="title break">{{m.title}}</view>
+    <view class="note pad">{{m.when}} · {{m.place}}</view>
+    <view class="note">{{m.config?'最低':'建议最低'}} {{m.minimum}} 人 · {{m.config?'名额':'可选名额上限'}} {{m.capacity}} 人</view>
+    <view class="note" wx:if="{{m.config}}">主办人 {{m.config.hostName}} · 规则 V{{m.config.ruleVersion}}</view>
+    <view wx:if="{{m.config && m.config.venueLimit}}" class="note">场地上限 {{m.config.venueLimit}} 人 · 最短 {{m.minMinutes}} 分钟</view>
+    <view wx:if="{{m.required}}" class="note break">需要 {{m.required}}</view>
+    <view wx:if="{{m.provided}}" class="note break">可提供 {{m.provided}}</view>
+    <view class="note pad" wx:if="{{m.deadline}}">{{m.active?'截止时间':m.stateLabel}}　{{m.deadline}}</view>
+    <view wx:if="{{m.result}}" class="reason">{{m.result}}</view>
+    <view wx:if="{{m.legacy}}" class="reason">这是旧版合办。启用时只登记了转场意愿，未记录各方对最终方案的确认。参加人数请以新场实际确认为准。</view>
+    <view wx:if="{{m.restored}}" class="reason">已恢复 {{m.restored}} 份原报名，原场截止规则继续生效。</view>
+    <block wx:if="{{m.active && m.state!=='confirming'}}">
+      <view class="reason">去重意向 {{m.distinctIntentions}} 人，尚未计为新场确认人数。</view>
+      <view class="reason break" wx:for="{{m.reasons}}" wx:key="*this">{{item}}</view>
+    </block>
+    <block wx:if="{{m.canOpenNew && (m.state==='confirming' || m.state==='activated')}}">
+      <view class="label">新场已确认 {{m.confirmed}} / {{m.capacity}} 人</view>
+      <view class="note" wx:if="{{m.state==='confirming'}}">原名额已预留。未确认的成员会回到原场。若确认人数或岗位不足，所有人恢复原报名，仍须遵守原场确认期限。</view>
+      <button class="primary pad" data-url="{{link}}" catchtap="openNew">{{m.state==='confirming'?'进入新场查看与确认':'查看新场次'}}</button>
+    </block>
+  </view>
+  <view class="card" wx:if="{{m.state==='transferring' || m.state==='activated' || m.state==='confirming'}}">
+    <view class="title">成员转场意愿</view>
+    <view class="note pad">愿意 {{m.transferCounts.yes}} 人 · 不参加 {{m.transferCounts.no}} 人 · 待选择 {{m.transferCounts.undecided}} 人</view>
+    <view class="note" wx:if="{{m.my.participant}}">我的选择　{{m.my.transfer===true?'愿意转场':m.my.transfer===false?'不参加':'尚未选择'}}</view>
+    <block wx:if="{{m.canTransfer}}">
+      <view class="note pad">仅登记意愿，可以更改。收到新场通知后，请再确认参加。</view>
+      <view class="row gap pad">
+        <button class="grow primary" data-decision="yes" disabled="{{busy || m.my.transfer===true}}" catchtap="transfer">愿意转场</button>
+        <button class="grow" data-decision="no" disabled="{{busy || m.my.transfer===false}}" catchtap="transfer">不参加</button>
+      </view>
+    </block>
+    <view wx:if="{{m.activationHint}}" class="note pad">{{m.activationHint}}</view>
+    <button wx:if="{{m.canActivate}}" class="primary pad" disabled="{{busy}}" catchtap="activate">开始转场确认</button>
+  </view>
+  <view class="card" wx:if="{{m.roles.length}}">
+    <view class="title">岗位要求</view>
+    <view class="line" wx:for="{{m.roles}}" wx:key="name">
+      <text class="grow break">{{item.name}} · 至少 {{item.minimum}} 人{{item.skill?' · '+item.skill:''}}</text>
+      <text wx:if="{{m.state==='transferring'}}" class="note">愿意转场 {{item.got}} 人</text>
+    </view>
+  </view>
+  <view class="card">
+    <view class="title">来源场次</view>
+    <view class="line" wx:for="{{m.sources}}" wx:key="noticeId">
+      <view class="grow">
+        <view class="name break">{{item.title}}<text wx:if="{{item.mine}}" class="blue">（我的）</text></view>
+        <view class="note">{{item.ownerName}} · {{item.when}} · {{item.place}}</view>
+        <view class="note">当前报名 {{item.signed}}/{{item.capacity}} · 最低 {{item.minimum}} 人</view>
+      </view>
+    </view>
+  </view>
+  <view class="card">
+    <view class="title">{{m.config?'最终方案确认':'合办意向'}}</view>
+    <view class="line" wx:for="{{m.consents}}" wx:key="userId">
+      <text class="grow">{{item.name}}{{item.mine?'（我）':''}}</text>
+      <text class="note">{{m.config?(item.approved?'已确认':item.rejected?'已拒绝':m.state==='review'?'待确认':'未记录确认'):(item.decision==='agree'?'已同意':item.decision==='reject'?'已拒绝':'未回复')}}</text>
+    </view>
+    <view wx:if="{{m.canReply && !m.recommendation}}" class="row gap pad">
+      <button class="grow primary" disabled="{{busy}}" data-decision="agree" catchtap="reply">同意协商</button>
+      <button class="grow danger" disabled="{{busy}}" data-decision="reject" catchtap="reply">拒绝</button>
+    </view>
+    <view wx:if="{{m.canReview}}" class="row gap pad">
+      <button class="grow primary" disabled="{{busy}}" data-decision="agree" catchtap="review">确认最终方案</button>
+      <button class="grow danger" disabled="{{busy}}" data-decision="reject" catchtap="review">拒绝方案</button>
+    </view>
+  </view>
+  <view class="card" wx:if="{{m.canConfirm}}">
+    <view class="title">拟定最终方案</view>
+    <view class="note pad">已按共同时间、最低人数和可参与人数预填。请核实场地与资源，修改后再提交各方确认。</view>
+    <view class="note">地点 {{m.place}} · 规则 V{{m.ruleVersion}} · 最短 {{m.minMinutes}} 分钟</view>
+    <view class="label">活动名称</view>
+    <input maxlength="40" value="{{title}}" bindinput="input" data-key="title"/>
+    <view class="label">主办人</view>
+    <view class="row gap hosts">
+      <view wx:for="{{m.consents}}" wx:key="userId" class="host {{hostId===item.userId?'chosen':''}}" data-id="{{item.userId}}" catchtap="pickHost">{{item.name}}</view>
+    </view>
+    <view class="line" wx:for="{{times}}" wx:key="index">
+      <text class="grow">{{labels[index]}}</text>
+      <picker mode="date" value="{{item.date}}" data-i="{{index}}" data-field="date" bindchange="pick"><view class="pill">{{item.date}}</view></picker>
+      <picker mode="time" value="{{item.time}}" data-i="{{index}}" data-field="time" bindchange="pick"><view class="pill">{{item.time}}</view></picker>
+    </view>
+    <view class="note pad">可选范围 {{m.lower}} 至 {{m.capacity}} 人。请先核对场地真实容量及资源。</view>
+    <view class="line">场地上限<input class="num" type="number" maxlength="3" value="{{venueLimit}}" placeholder="必填" bindinput="input" data-key="venueLimit"/></view>
+    <view class="line">最低人数<input class="num" type="number" maxlength="3" value="{{minimum}}" bindinput="input" data-key="minimum"/></view>
+    <view class="line">名额上限<input class="num" type="number" maxlength="3" value="{{capacity}}" bindinput="input" data-key="capacity"/></view>
+    <button class="primary pad" disabled="{{busy}}" catchtap="confirm">提交各方确认</button>
+  </view>
+  <button wx:if="{{m.canWithdraw}}" class="danger pad" disabled="{{busy}}" catchtap="withdraw">撤回合办意向</button>
+  <button wx:if="{{m.canCancel}}" class="danger pad" disabled="{{busy}}" catchtap="cancel">取消此次合办</button>
+</view>
+<view class="wrap" wx:elif="{{!busy}}"><button bindtap="reload">重新加载</button></view>

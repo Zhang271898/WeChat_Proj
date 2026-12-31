@@ -1,0 +1,44 @@
+<view class="wrap" wx:if="{{org}}">
+  <view class="hero"><image class="land" src="/assets/{{org.type}}.svg"/>
+    <view class="cover"><text class="note">{{type}}　/　{{area}}</text><view class="heading">{{org.name}}</view><text class="pill">{{status}}</text></view>
+  </view>
+  <block wx:if="{{m && m.status==='active'}}">
+    <view class="card">
+      <view class="between"><text class="title">圈内服务</text><text class="tag">{{m.role==='admin'?'管理员':'正式成员'}}</text></view>
+      <view catchtap="openService" hover-class="navigator-hover" aria-role="link" class="line pad" data-url="../notice/index"><text>活动与互助</text><text>发布、报名与日程　›</text></view>
+      <view wx:if="{{demo}}" catchtap="openService" hover-class="navigator-hover" aria-role="link" class="line" data-url="../record/index"><text>我的履约</text><text>记录与申诉　›</text></view>
+      <view wx:if="{{demo && m.role==='admin'}}" catchtap="openService" class="line" data-url="../record/index?tab=review"><text>申诉复核</text><text>查看待办　›</text></view>
+    </view>
+    <view class="card">
+      <view catchtap="openService" hover-class="navigator-hover" aria-role="link" wx:if="{{m.role==='admin'}}" class="line" data-url="admin"><text>成员审核</text><text>查看申请　›</text></view>
+      <view catchtap="openService" hover-class="navigator-hover" aria-role="link" class="line" data-url="rules"><text>协作规则</text><text>版本详情　›</text></view>
+      <view catchtap="openService" hover-class="navigator-hover" aria-role="link" class="line" data-url="grant"><text>代发授权</text><text>管理　›</text></view>
+    </view>
+  </block>
+  <view wx:elif="{{m && (m.status==='pending'||m.status==='blocked')}}" class="card">
+    <view class="title">{{m.status==='pending'?'申请已送达':'圈子权限已暂停'}}</view>
+    <view class="note pad">{{m.reason || '请等待管理员审核，审核结果将在消息中心显示。'}}</view>
+    <view wx:if="{{demo && m.status==='pending'}}" class="note pad">本机演示时，返回首页切换为管理员，在当前圈子中审核申请。</view>
+  </view>
+  <view class="card" wx:else>
+    <view class="title">申请加入</view>
+    <view class="note pad" wx:if="{{m.reason}}">退回原因　{{m.reason}}</view>
+    <view class="tabs">
+      <view class="tab {{method===item?'selected':''}}" wx:for="{{org.methods}}" wx:key="*this" bindtap="method" data-method="{{item}}">{{item==='invite'?'邀请码':'人工审核'}}</view>
+    </view>
+    <block wx:if="{{method==='invite'}}">
+      <input placeholder="请输入圈子邀请码" maxlength="64" value="{{inviteCode}}" bindinput="input" data-key="inviteCode"/>
+      <view class="note pad">{{demo?'本机演示邀请码　JL2026':'请向圈子管理员获取有效邀请码。'}}</view>
+    </block>
+    <block wx:else>
+      <textarea placeholder="简单说说你的加入理由" maxlength="300" value="{{statement}}" bindinput="input" data-key="statement"/>
+      <view class="label">辅助图片（选填）</view>
+      <view class="row gap"><view wx:for="{{files}}" wx:key="fileId"><image class="pic" mode="aspectFill" src="{{item.path}}"/><view class="note" data-id="{{item.fileId}}" bindtap="remove">移除</view></view>
+        <button wx:if="{{files.length<3}}" class="small" disabled="{{busy}}" bindtap="add">＋ 添加图片</button>
+      </view>
+      <view class="note pad">最多 3 张，每张不超过 5 MB。测试请用无敏感信息的示例图，添加后请在 15 分钟内提交。</view>
+    </block>
+    <button class="primary pad" loading="{{busy}}" disabled="{{busy}}" bindtap="apply">{{method==='invite'?'验证并加入':'提交审核'}}</button>
+  </view>
+</view>
+<view wx:else class="empty">正在读取圈子信息，下拉可重试</view>

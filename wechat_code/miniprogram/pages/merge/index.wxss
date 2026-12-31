@@ -1,0 +1,13 @@
+@import '../notice/shared.wxss';
+.name {
+  font-weight: 600;
+}
+.reason {
+  font-size: 24rpx;
+  color: #4d6a8f;
+  margin-top: 8rpx;
+  line-height: 1.6;
+}
+.dangerText {
+  color: #ad393a;
+}

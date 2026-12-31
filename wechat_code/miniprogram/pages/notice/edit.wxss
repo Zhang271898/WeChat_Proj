@@ -1,0 +1,10 @@
+@import "shared.wxss";
+.subject { background:#fff; font-size:34rpx; font-weight:650; padding:0; margin-bottom:16rpx; }
+button.add { margin:0; padding:20rpx 0; width:128rpx; height:128rpx; font-size:25rpx; }
+.remove { font-size:25rpx; color:#b7473a; padding:12rpx; text-align:center; }
+.tip { margin-bottom:20rpx; color:#986120; }
+.timepick { padding:16rpx 12rpx; font-size:26rpx; color:#245ab9; background:#f1f6fc; border-radius:14rpx; }
+.line input { width:130rpx; min-height:68rpx; text-align:center; }
+.role { margin-top:12rpx; }
+.role input { margin:8rpx 0; }
+switch { transform:scale(.84); transform-origin:right center; }

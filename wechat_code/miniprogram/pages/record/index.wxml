@@ -1,0 +1,101 @@
+<view class="wrap">
+  <view class="between">
+    <view class="heading">{{review?'申诉复核':'我的履约'}}</view>
+    <view wx:if="{{practice || (ready && !review)}}" class="pill" catchtap="exercise">{{practice?'退出练习':'体验申诉流程'}}</view>
+  </view>
+  <view wx:if="{{practice}}" class="training">
+    <view class="between"><text>独立练习 · {{review?'管理员':'成员小禾'}}</text><text class="blue" data-mode="{{review?'mine':'review'}}" catchtap="change">切换到{{review?'成员':'管理员'}}　›</text></view>
+    <view class="note">示例不写入本机记录。{{review?'展开待复核记录，核对后给出处理结果。':'展开活动提交申诉，再切换到管理员复核。'}}</view>
+  </view>
+  <block wx:if="{{ready}}">
+    <view class="between subtitle" wx:if="{{!practice}}">
+      <text class="note">{{orgName}} · {{review?'仅显示分给你的申诉':'仅本人可见'}}</text>
+      <text class="blue" wx:if="{{admin}}" data-mode="{{review?'mine':'review'}}" catchtap="change">{{review?'我的记录':'申诉复核 '+waiting}}　›</text>
+    </view>
+    <block wx:if="{{!review}}">
+      <view class="score">
+        <view class="between">
+          <text>参与到场率</text>
+          <picker range="{{options}}" value="{{category}}" bindchange="change" disabled="{{busy}}">
+            <view class="category">{{options[category]}} ﹀</view>
+          </picker>
+        </view>
+        <view class="rate">{{stats.rate}}</view>
+        <view class="numbers">
+          <view><view>{{stats.present}}</view>已到场</view>
+          <view><view>{{stats.absent}}</view>未到场</view>
+          <view><view>{{stats.pending}}</view>复核中</view>
+          <view><view>{{stats.closed}}</view>发起结案</view>
+        </view>
+      </view>
+      <view class="note tip">仅统计已结案的参与记录。复核中、取消和提前退出不计入到场率，不影响报名。</view>
+    </block>
+    <view class="tabs">
+      <view wx:for="{{review?reviewFilters:filters}}" wx:key="*this" data-filter="{{index}}" catchtap="change" class="tab {{filter===index?'selected':''}}">{{item}}</view>
+    </view>
+    <view class="card" wx:for="{{rows}}" wx:key="key">
+      <view catchtap="expand" data-key="{{item.key}}" aria-role="button">
+        <view class="between gap">
+          <view class="row gap"><image class="symbol" src="{{item.icon}}"/><text class="note">{{item.category}} · {{item.role==='host'?'发起人':'参与者'}}</text></view>
+          <text class="{{item.pending?'pill subtle':item.result==='absent'?'pill danger':'tag'}}">{{item.pending?'复核中':item.label}}</text>
+        </view>
+        <view class="title break name">{{item.title}}</view>
+        <view class="note" wx:if="{{review}}">{{item.applicant}} · {{item.userId}}</view>
+        <view class="between">
+          <text class="note">{{item.when}}</text>
+          <text class="blue detail">{{expanded===item.key?'收起':item.appeal?item.progress:item.canAppeal?'详情与申诉':'详情'}} {{expanded===item.key?'⌃':'›'}}</text>
+        </view>
+      </view>
+      <block wx:if="{{expanded===item.key}}">
+        <view class="info break">
+          <view wx:if="{{item.place}}">地点　{{item.place}}</view>
+          <view wx:if="{{item.checked}}">发起人核验　{{item.checked}}</view>
+          <view>结案　{{item.closed}}</view>
+          <view wx:if="{{item.outcome}}">结果　{{item.outcome}}</view>
+          <view wx:if="{{!practice && item.canViewEvent}}" class="blue see" catchtap="openActivity" data-id="{{item.id}}" data-url="{{item.link}}">查看活动详情　›</view>
+        </view>
+        <view class="history break" wx:if="{{item.appeal}}">
+          <view class="between"><text>原记录 · {{item.appeal.original}}</text><text class="blue">{{item.progress}}</text></view>
+          <view class="time">{{item.submitted}} 提交申诉</view>
+          <view wx:if="{{!review && item.pending && !practice}}" class="time">由{{item.appeal.reviewer}}复核，结果将发送至消息中心。</view>
+          <view>{{item.appeal.reason}}</view>
+          <image wx:if="{{item.appeal.proof}}" class="pic" mode="aspectFill" src="{{item.appeal.proof}}" data-path="{{item.appeal.proof}}" catchtap="preview"/>
+          <view wx:if="{{item.appeal.feedback}}" class="pad">
+            <view class="time">{{item.decided}} 复核完成</view>
+            <view>{{item.appeal.feedback}}</view>
+          </view>
+        </view>
+        <view wx:elif="{{item.role==='member' && !item.canAppeal}}" class="note pad">暂无可独立复核的管理员，请联系圈子管理员。</view>
+        <block wx:if="{{editing===item.key}}">
+          <view class="label">{{review?'复核依据':'申诉说明'}}</view>
+          <textarea maxlength="300" value="{{reason}}" bindinput="input" disabled="{{busy}}" cursor-spacing="80" placeholder="{{review?'请说明核对依据和结论':'请说明到场记录哪里有误'}}"/>
+          <view class="between">
+            <text class="time">{{reason.length}} / 300</text>
+            <text class="blue see" catchtap="edit">取消填写</text>
+          </view>
+          <block wx:if="{{!review && !practice}}">
+            <view class="row gap" wx:if="{{proof}}">
+              <image class="pic" mode="aspectFill" src="{{proof.path}}" data-path="{{proof.path}}" catchtap="preview"/>
+              <text class="blue" catchtap="remove">移除凭证</text>
+            </view>
+            <button wx:else class="small" disabled="{{busy}}" catchtap="choose">＋ 添加图片凭证（选填）</button>
+            <view class="note">仅本人和指定复核人可见。请遮挡无关个人信息。</view>
+          </block>
+          <view wx:if="{{review}}" class="row gap pad">
+            <button class="grow" disabled="{{busy}}" data-decision="uphold" catchtap="submit">维持原记录</button>
+            <button class="grow primary" disabled="{{busy}}" data-decision="correct" catchtap="submit">改为{{item.opposite}}</button>
+          </view>
+          <button wx:else class="primary pad" disabled="{{busy}}" catchtap="submit">提交申诉</button>
+        </block>
+        <button wx:elif="{{item.canAppeal || (review && item.pending)}}" class="pad" data-key="{{item.key}}" disabled="{{busy}}" catchtap="edit">{{review?'填写复核结果':'申请更正到场记录'}}</button>
+      </block>
+    </view>
+    <view class="card blank" wx:if="{{!rows.length}}">
+      <view class="title">{{review?(filter?'暂无已处理申诉':'暂无待复核申诉'):filter===3?'暂无申诉':total?'没有符合条件的记录':'还没有履约记录'}}</view>
+      <view class="note" wx:if="{{!review && !total && filter===0}}">参加或发起活动后，等发起人核验并结案，记录就会出现在这里。</view>
+      <button class="small pad" wx:if="{{!review && !total && filter===0}}" data-url="{{board}}" catchtap="openService">去看看活动　›</button>
+    </view>
+  </block>
+  <view wx:elif="{{busy}}" class="loading">正在加载记录…</view>
+  <button wx:else class="pad" catchtap="reload">重新加载</button>
+</view>

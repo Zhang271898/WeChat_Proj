@@ -1,0 +1,83 @@
+.brand {
+  margin-bottom: 32rpx;
+}
+.logo {
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: 22rpx;
+}
+.search {
+  margin-top: 22rpx;
+  background: white;
+  padding: 0 22rpx;
+  border-radius: 24rpx;
+}
+.search image {
+  width: 38rpx;
+  height: 38rpx;
+}
+.search input {
+  background: transparent;
+  flex: 1;
+}
+.compact {
+  padding: 0 24rpx;
+}
+.circle {
+  padding: 26rpx 0;
+  border-bottom: 1rpx solid #edf1f6;
+}
+.circle:last-child {
+  border-bottom: none;
+}
+.thumb {
+  position: relative;
+  overflow: hidden;
+  width: 105rpx;
+  height: 105rpx;
+  margin-right: 21rpx;
+  border-radius: 24rpx;
+  background: #c5e8ff;
+}
+.thumb image {
+  position: absolute;
+  right: 0;
+  width: 241rpx;
+  height: 105rpx;
+}
+.name {
+  font-weight: 600;
+  font-size: 31rpx;
+}
+.bottom {
+  display: flex;
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: white;
+  border-top: 1rpx solid #edf1f6;
+  padding: 16rpx 0 calc(14rpx + env(safe-area-inset-bottom));
+}
+.nav {
+  position: relative;
+  flex: 1;
+  text-align: center;
+  font-size: 23rpx;
+}
+.nav image {
+  width: 44rpx;
+  height: 44rpx;
+  display: block;
+  margin: 0 auto 4rpx;
+}
+.badge {
+  background: #e75343;
+  color: white;
+  position: absolute;
+  left: 55%;
+  top: -9rpx;
+  border-radius: 24rpx;
+  padding: 0 9rpx;
+  font-size: 20rpx;
+}

@@ -1,0 +1,79 @@
+<view class="wrap footerSpace">
+  <view class="between brand">
+    <view class="row gap"><image class="logo" src="/assets/logo.png"/><text class="title">聚力同圈</text></view>
+    <picker wx:if="{{demo}}" range="{{users}}" bindchange="changeUser" disabled="{{busy}}">
+      <view class="pill">演示 · {{session.displayName || '切换身份'}} ﹀</view>
+    </picker>
+    <text wx:else class="tag">微信登录</text>
+  </view>
+  <block wx:if="{{session && org}}">
+    <block wx:if="{{mode===0}}">
+      <view class="hero">
+        <image class="land" src="/assets/{{org.type}}.svg" mode="scaleToFill"/>
+        <view class="cover">
+          <view class="note">当前圈子　/　{{org.state || '未加入'}}</view>
+          <view class="heading">{{org.name}}</view>
+          <button class="small primary" data-id="{{org.orgId}}" bindtap="select">{{org.active?'进入圈子':org.state?'查看进度':'申请加入'}}　→</button>
+        </view>
+      </view>
+      <view class="between pad"><text class="title">发现圈子</text><text class="note">{{visible.length}} 个圈子</text></view>
+      <view class="row search"><image src="/assets/search.svg"/><input placeholder="搜索圈子名称" value="{{word}}" bindinput="search" maxlength="40"/></view>
+      <view class="tabs"><view wx:for="{{filters}}" wx:key="*this" data-i="{{index}}" class="tab {{filter===index?'selected':''}}" bindtap="filterBy">{{item}}</view></view>
+      <view class="card compact" wx:if="{{visible.length}}">
+        <view class="row circle" wx:for="{{visible}}" wx:key="orgId" bindtap="select" data-id="{{item.orgId}}">
+          <view class="thumb"><image src="/assets/{{item.type}}.svg" mode="scaleToFill"/></view>
+          <view class="grow"><view class="name">{{item.name}}</view><text class="note">{{item.typeLabel}}　/　{{item.area}}</text></view>
+          <text wx:if="{{item.state}}" class="{{item.active?'tag':'pill'}}">{{item.state}}</text>
+          <text class="arrow">›</text>
+        </view>
+      </view>
+      <view wx:else class="empty">没有匹配的圈子，换个关键词试试</view>
+    </block>
+    <block wx:elif="{{mode===1}}">
+      <view class="heading">消息中心</view>
+      <view class="between pad"><text class="note">{{org.name}}　{{unread}} 条未读</text><text class="pill" bindtap="toggle">{{unreadOnly?'查看全部':'只看未读'}}</text></view>
+      <view class="card pad" wx:for="{{messages}}" wx:key="messageId">
+        <view class="between"><text class="note">{{item.time}}</text><text class="blue" wx:if="{{!item.readAt}}" data-id="{{item.messageId}}" bindtap="read">标为已读</text><text class="note" wx:else>已读</text></view>
+        <view wx:if="{{item.recommendation}}" class="tag pad">合办推荐 · {{item.recommendation}}</view>
+        <view class="pad break">{{item.title}}</view>
+        <view wx:if="{{item.kind==='org'}}" data-id="{{org.orgId}}" bindtap="select" class="blue pad">查看圈子　→</view>
+        <view wx:if="{{demo && org.active && item.recordLink}}" catchtap="openService" data-url="{{item.recordLink}}" class="blue pad">查看申诉　→</view>
+        <view wx:if="{{demo && org.active && item.mergeId}}" catchtap="openMerge" data-id="{{item.messageId}}" class="blue pad">{{item.recommendation==='待我回复'?'查看并回复':'查看合办'}}　→</view>
+        <view wx:if="{{demo && org.active && item.eventId}}" catchtap="openService" data-url="../notice/detail?id={{item.eventId}}" class="blue pad">查看活动　→</view>
+        <view wx:elif="{{demo && org.active && (item.kind==='event' || item.kind==='report') && item.targetId}}" catchtap="openService" data-url="../notice/detail?id={{item.targetId}}" class="blue pad">查看需求　→</view>
+      </view>
+      <button wx:if="{{cursor}}" bindtap="next">加载更多</button>
+      <view class="empty" wx:if="{{!messages.length}}">{{unreadOnly?'没有未读消息':'这个圈子暂时没有消息'}}</view>
+    </block>
+    <block wx:else>
+      <view class="card">
+        <view class="between"><text class="heading">{{session.displayName}}</text><text class="tag">{{org.admin?'管理员':org.state || '访客'}}</text></view>
+        <view class="note pad break" bindtap="copy">用户编号　{{session.userId}}　复制</view>
+        <view class="line pad" data-id="{{org.orgId}}" bindtap="select"><text>当前圈子</text><text>{{org.name}}　›</text></view>
+        <view class="line" wx:if="{{org.active && demo}}" catchtap="openService" data-url="../notice/index?tab=mine"><text>我的发布</text><text>管理　›</text></view>
+        <view class="line" wx:if="{{org.active && demo}}" catchtap="openService" data-url="../notice/index?tab=schedule"><text>我的日程</text><text>参与和发起　›</text></view>
+        <view class="line" wx:if="{{org.active && demo}}" catchtap="openService" data-url="../record/index"><text>我的履约</text><text>记录与申诉　›</text></view>
+        <view class="line" wx:if="{{org.active && demo}}" catchtap="openService" data-url="../merge/index"><text>合办协作</text><text>聚合与成局　›</text></view>
+        <view catchtap="openService" hover-class="navigator-hover" aria-role="link" class="line" wx:if="{{org.admin}}" data-url="admin"><text>成员审核</text><text>管理　›</text></view>
+        <view catchtap="openService" hover-class="navigator-hover" aria-role="link" class="line" wx:if="{{org.active}}" data-url="rules"><text>协作规则</text><text>查看　›</text></view>
+        <view catchtap="openService" hover-class="navigator-hover" aria-role="link" class="line" wx:if="{{org.active}}" data-url="grant"><text>代发授权</text><text>管理　›</text></view>
+      </view>
+      <view class="card"><view class="title">提醒偏好</view><view class="note">仅记录本圈提醒意愿，不会自动订阅微信通知。</view>
+        <view class="line" wx:for="{{prefs}}" wx:key="kind"><text>{{item.name}}</text><switch color="#215dd7" disabled="{{busy}}" checked="{{item.enabled}}" data-kind="{{item.kind}}" bindchange="preference"/></view>
+      </view>
+      <button wx:if="{{demo}}" bindtap="reset">重置本机演示</button>
+    </block>
+  </block>
+  <view wx:elif="{{!busy}}" class="empty">
+    <view>暂时无法加载圈子</view>
+    <view wx:if="{{session}}" class="note break pad" bindtap="copy">用户编号　{{session.userId}}　复制</view>
+    <button class="pad" bindtap="reload">重新连接</button>
+  </view>
+  <view wx:if="{{busy}}" class="loading">正在同步…</view>
+</view>
+<view class="bottom">
+  <view class="nav {{mode===index?'blue':'muted'}}" wx:for="{{nav}}" wx:key="icon" bindtap="navigate" data-i="{{index}}">
+    <image src="/assets/{{item.icon}}{{mode===index?'-on':''}}.svg"/><view>{{item.name}}</view>
+    <view class="badge" wx:if="{{index===1 && unread}}">{{unread>99?'99+':unread}}</view>
+  </view>
+</view>
