@@ -7,7 +7,8 @@
     <input disabled="{{!admin||busy}}" maxlength="40" value="{{draft.name}}" bindinput="edit" data-key="name"/>
     <view class="label">候补邀请有效时间（分钟）</view>
     <input disabled="{{!admin||busy}}" type="number" value="{{draft.inviteMinutes}}" bindinput="edit" data-key="inviteMinutes"/>
-    <view class="line pad"><text>到场核验</text><text>发起人核验</text></view>
+    <view class="line pad"><text>到场核验人</text><text>发起人{{verifierCount?'及 '+verifierCount+' 名指定成员':''}}</text></view>
+    <view class="line blue" wx:if="{{admin && adminsLink}}" catchtap="openService" data-url="{{adminsLink}}">核验人、复核人与规则模板　›</view>
     <view class="line"><text>超时释放名额</text><switch color="#215dd7" checked="{{draft.confirmRelease}}" disabled="{{!admin||busy}}" data-key="confirmRelease" bindchange="edit"/></view>
     <view class="line"><text>允许合办建议</text><switch color="#215dd7" checked="{{draft.allowMerge}}" disabled="{{!admin||busy}}" data-key="allowMerge" bindchange="edit"/></view>
     <button class="pad" wx:if="{{admin}}" bindtap="preview" disabled="{{busy}}">检查并预览</button>

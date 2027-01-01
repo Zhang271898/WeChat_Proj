@@ -186,6 +186,14 @@ textarea {
   border-radius: 40rpx;
   font-size: 26rpx;
 }
+/* 微信默认按钮宽度会挤掉同一行的成员姓名和事项标题。 */
+.line > button.small,
+.between > button.small,
+.row > button.small {
+  width: auto;
+  margin-left: 0;
+  margin-right: 0;
+}
 .empty {
   padding: 58rpx 26rpx;
   text-align: center;

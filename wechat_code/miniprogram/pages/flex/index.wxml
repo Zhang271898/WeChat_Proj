@@ -1,0 +1,114 @@
+<view class="wrap">
+  <view wx:if="{{!item}}" class="card empty">{{busy?'正在核对活动…':'暂时无法访问本场，请下拉刷新'}}</view>
+  <block wx:else>
+    <view class="card">
+      <view class="between gap">
+        <view class="title break grow">{{item.title}}</view>
+        <text class="tag" wx:if="{{item.enabled}}">已开启</text>
+      </view>
+      <view class="pad">原场 · {{item.when}}</view>
+      <view class="note">报名截止 {{item.due}} · 最短 {{item.minMinutes}} 分钟</view>
+      <view wx:if="{{!editing}}" class="line">
+        <text>{{windows.length}} 个时段 · {{venues.length}} 个场馆</text>
+        <button disabled="{{busy}}" class="small" bindtap="edit">调整设置</button>
+      </view>
+      <view class="note pad" wx:if="{{!editing}}">{{support?'同类合办和跨类别资源协作':'仅同类合办'}} · 修改原场安排或圈子规则后需重新开启</view>
+    </view>
+    <block wx:if="{{editing}}">
+      <view class="card">
+        <view class="line">
+          <text class="title">开启灵活协作</text>
+          <switch checked="{{enabled}}" color="#215dd7" disabled="{{busy}}" bindchange="toggle" data-field="enabled"/>
+        </view>
+        <view class="note pad">双方都开启后，可按共同场馆和时段发起合办建议。原场时间和报名保持不变。</view>
+        <block wx:if="{{enabled}}">
+          <view class="line">
+            <text>允许跨类别资源协作</text>
+            <switch checked="{{support}}" color="#215dd7" disabled="{{busy}}" bindchange="toggle" data-field="support"/>
+          </view>
+          <block wx:if="{{support}}">
+            <view class="note pad">只匹配双方需要和提供的相同资源。各自保留原名单。资源清单可在原场编辑。</view>
+            <view class="break pad">需要 · {{item.requires || '未填'}}</view>
+            <view class="break">提供 · {{item.provides || '未填'}}</view>
+          </block>
+        </block>
+      </view>
+      <block wx:if="{{enabled}}">
+        <view class="card">
+          <view class="title">备选时段</view>
+          <view class="note">从报名截止起，最多 4 个不重叠的时段。每段至少 {{item.minMinutes}} 分钟，至多 24 小时。</view>
+          <view class="section" wx:for="{{windows}}" wx:for-item="w" wx:for-index="i" wx:key="key">
+            <view class="between">
+              <text class="blue">时段 {{i+1}}</text>
+              <button wx:if="{{windows.length>1}}" class="small danger" data-field="windows" data-i="{{i}}" disabled="{{busy}}" bindtap="remove">移除</button>
+            </view>
+            <view class="row gap pad" wx:for="{{['start','end']}}" wx:for-item="key" wx:key="*this">
+              <text>{{key==='start'?'开始':'结束'}}</text>
+              <picker mode="date" class="grow" value="{{w[key].date}}" data-key="{{key}}" data-field="date" data-i="{{i}}" bindchange="time" disabled="{{busy}}">
+                <view class="date">{{w[key].date}} ›</view>
+              </picker>
+              <picker mode="time" value="{{w[key].time}}" data-key="{{key}}" data-field="time" data-i="{{i}}" bindchange="time" disabled="{{busy}}">
+                <view class="date">{{w[key].time}} ›</view>
+              </picker>
+            </view>
+          </view>
+          <button wx:if="{{windows.length<4}}" data-field="windows" bindtap="add" disabled="{{busy}}">添加时段</button>
+        </view>
+        <view class="card">
+          <view class="title">备选场馆</view>
+          <view class="note">选圈内区域并写公开场馆名称，双方填写一致才能匹配。请勿填写具体集合点。</view>
+          <view class="section" wx:for="{{venues}}" wx:for-item="v" wx:for-index="i" wx:key="key">
+            <view class="between">
+              <text class="blue">场馆 {{i+1}}</text>
+              <button wx:if="{{venues.length>1}}" class="small danger" data-field="venues" data-i="{{i}}" disabled="{{busy}}" bindtap="remove">移除</button>
+            </view>
+            <picker range="{{item.areas}}" value="{{v.index}}" data-i="{{i}}" data-field="area" bindchange="location" disabled="{{busy}}">
+              <view class="line"><text>区域</text><text>{{v.area}}　›</text></view>
+            </picker>
+            <input value="{{v.venue}}" placeholder="公开场馆名称，如青禾馆" maxlength="40" data-i="{{i}}" data-field="venue" bindinput="location" disabled="{{busy}}"/>
+            <view class="row gap pad">
+              <text>距离</text>
+              <input class="grow" type="digit" value="{{v.distance}}" maxlength="7" placeholder="选填，保留一位小数" data-i="{{i}}" data-field="distance" bindinput="location" disabled="{{busy}}"/>
+              <text>公里</text>
+            </view>
+          </view>
+          <button wx:if="{{venues.length<4}}" data-field="venues" bindtap="add" disabled="{{busy}}">添加场馆</button>
+          <view class="note pad">最多 4 个场馆。距离由你自行估算，仅用于自己的排序，不读取设备位置。</view>
+        </view>
+      </block>
+      <view class="row gap" wx:if="{{item.enabled || enabled}}">
+        <button wx:if="{{item.enabled}}" bindtap="reload" disabled="{{busy}}">取消</button>
+        <button class="primary grow" disabled="{{busy}}" bindtap="save">{{enabled?'保存设置并匹配':'保存关闭'}}</button>
+      </view>
+    </block>
+    <block wx:else>
+      <view class="between">
+        <view class="title">可选方案 · {{total}}</view>
+        <button class="small" disabled="{{busy}}" bindtap="reload">刷新</button>
+      </view>
+      <view class="tabs">
+        <view class="tab {{mode==='score'?'selected':''}}" bindtap="sort" data-mode="score">综合推荐</view>
+        <view class="tab {{mode==='distance'?'selected':''}}" bindtap="sort" data-mode="distance">距离优先</view>
+      </view>
+      <view class="note" wx:if="{{mode==='score'}}">综合参考共同时间、本人填报的距离、资源互补和主题匹配。本圈内你选择的拒绝原因会增加对应权重。</view>
+      <view class="note" wx:if="{{mode==='score'}}">{{weightText}}</view>
+      <view class="note" wx:else>按你填写的估算距离从近到远排序，未填距离的场馆排在最后。</view>
+      <view wx:if="{{!total}}" class="card empty pad">暂无可选方案。可增加共同场馆或调整时段。已拒绝的组合不会再次出现。</view>
+      <view wx:for="{{options}}" wx:for-item="row" wx:key="optionId" class="card pad">
+        <view class="between gap">
+          <text class="pill">候选 {{row.number}} · {{row.category}}</text>
+          <text class="tag" wx:if="{{row.kind==='support'}}">资源协作</text>
+          <text class="tag" wx:elif="{{row.similar}}">主题相近</text>
+          <text class="pill subtle" wx:else>同类待核对</text>
+        </view>
+        <view class="title break pad">{{row.area}} · {{row.venue}}</view>
+        <view>{{row.when}}</view>
+        <view class="note">{{row.minutes}} 分钟 · {{row.distanceLabel}}</view>
+        <view class="break pad" wx:if="{{row.sharing}}">互补资源 · {{row.sharing}}</view>
+        <view class="note pad">{{row.kind==='support'?'只约定资源协作，各自保留原名单。':'双方回复后再商议最终方案。转场须由成员确认。'}}</view>
+        <button class="primary pad" disabled="{{busy}}" data-i="{{index}}" bindtap="propose">{{row.kind==='support'?'发起资源协作':'发起合办建议'}}</button>
+      </view>
+      <button wx:if="{{options.length<total}}" bindtap="more" disabled="{{busy}}">查看更多方案</button>
+    </block>
+  </block>
+</view>

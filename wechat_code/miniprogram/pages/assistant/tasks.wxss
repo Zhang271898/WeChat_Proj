@@ -1,0 +1,60 @@
+@import "./common.wxss";
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+  margin-top: 18rpx;
+}
+.filters .filter {
+  flex: 1 0 45%;
+  min-width: 0;
+  margin: 0;
+  padding: 20rpx 22rpx;
+  background: #fff;
+  color: #415a79;
+  font-size: 27rpx;
+  text-align: left;
+  border: 2rpx solid #e4ecf6;
+}
+.count {
+  min-width: 44rpx;
+  padding: 4rpx 10rpx;
+  background: #edf3fc;
+  color: #225cd0;
+  border-radius: 28rpx;
+  font-size: 25rpx;
+  text-align: center;
+}
+.filters .chosen {
+  background: #215dd7;
+  border-color: #215dd7;
+  color: #fff;
+}
+.chosen .count {
+  color: #fff;
+  background: rgba(255, 255, 255, .2);
+}
+.legend {
+  margin: 22rpx 0 14rpx;
+  color: #86561d;
+}
+.goal {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.summary {
+  display: flex;
+  font-size: 26rpx;
+  padding-bottom: 10rpx;
+}
+.summary .note {
+  width: 128rpx;
+}
+.more {
+  margin-top: 12rpx;
+  padding-top: 20rpx;
+  border-top: 1rpx solid #edf1f6;
+  font-size: 26rpx;
+}

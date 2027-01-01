@@ -1,0 +1,25 @@
+@import "./common.wxss";
+.filter {
+  background: linear-gradient(145deg, #e5f0ff, #fff 72%);
+  padding: 20rpx 26rpx;
+}
+.filter-label,
+.log-action {
+  font-size: 30rpx;
+  font-weight: 650;
+}
+.log-action {
+  margin: 18rpx 0 6rpx;
+}
+.log-basis {
+  margin-top: 12rpx;
+}
+.log-target {
+  margin-top: 20rpx;
+  padding-top: 18rpx;
+  border-top: 1rpx solid #e8eef6;
+  font-size: 26rpx;
+}
+.log-target .grow {
+  margin-right: 18rpx;
+}

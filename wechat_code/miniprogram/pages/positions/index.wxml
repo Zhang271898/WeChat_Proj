@@ -1,0 +1,105 @@
+<view class="wrap" wx:if="{{ready}}">
+  <block wx:if="{{!item}}">
+    <view class="between"><text class="title">我的可用时段</text><text class="pill">{{orgName}}</text></view>
+    <view class="note pad">仅自己可见。报名、确认和补位时，需覆盖整场活动。相连或重复的时段会自动合并。</view>
+    <view class="card empty pad" wx:if="{{!windows.length}}">不限时段 · 仍需避开已有活动</view>
+    <view wx:for="{{windows}}" wx:for-item="window" wx:key="index" class="card pad">
+      <view class="between">
+        <text class="title">时段 {{index+1}}</text>
+        <button data-i="{{index}}" bindtap="remove" class="small danger" disabled="{{busy}}">删除</button>
+      </view>
+      <view class="line" wx:for="{{window}}" wx:for-item="part" wx:for-index="j" wx:key="j">
+        <text class="grow">{{labels[j]}}</text>
+        <picker mode="date" value="{{part.date}}" data-i="{{index}}" data-k="{{j?'end':'start'}}" data-field="date" bindchange="pick">
+          <view class="pill pick">{{part.date}}</view>
+        </picker>
+        <picker mode="time" value="{{part.time}}" data-i="{{index}}" data-k="{{j?'end':'start'}}" data-field="time" bindchange="pick">
+          <view class="pill pick">{{part.time}}</view>
+        </picker>
+      </view>
+    </view>
+    <button bindtap="add" disabled="{{busy}}" class="pad">添加时段</button>
+    <button bindtap="save" disabled="{{busy}}" class="primary pad">保存可用时段</button>
+    <view class="note pad">删除全部时段并保存，可恢复不限时段。已有正式报名不会自动退出。</view>
+  </block>
+  <block wx:elif="{{draft}}">
+    <view class="title">调整岗位</view>
+    <view class="note pad">本场 {{item.capacity}} 个名额。可设 5 个岗位，所需人数之和不能超过总名额。只有受影响的正式成员需要重新确认。</view>
+    <view wx:for="{{draft}}" wx:for-item="r" wx:key="index" class="card pad">
+      <view class="between gap">
+        <text class="grow break">{{r.previous?'原岗位 · '+r.previous:'新增岗位'}}</text>
+        <button class="small danger" disabled="{{busy}}" bindtap="role" data-i="{{index}}">删除</button>
+      </view>
+      <input class="pad" value="{{r.name}}" data-i="{{index}}" data-key="name" bindinput="field" maxlength="16" placeholder="岗位名称"/>
+      <view class="line"><text>最低人数</text><input type="number" value="{{r.minimum}}" data-i="{{index}}" data-key="minimum" bindinput="field" maxlength="3"/></view>
+      <input class="pad" value="{{r.skill}}" data-i="{{index}}" data-key="skill" bindinput="field" maxlength="60" placeholder="技能要求（选填）"/>
+    </view>
+    <button class="pad" wx:if="{{draft.length<5}}" bindtap="role" disabled="{{busy}}">添加岗位</button>
+    <view class="line" wx:if="{{draft.length}}">报名需本人确认资格<switch color="#215dd7" checked="{{required}}" data-key="required" bindchange="field"/></view>
+    <view class="note pad" wx:else>保存后不区分岗位，原成员需要重新确认参加。</view>
+    <picker wx:if="{{needFallback}}" range="{{choices}}" value="{{fallback}}" data-key="fallback" bindchange="field">
+      <view class="line"><text>原岗取消或尚未分岗的报名者</text><text>{{choices[fallback]}} ›</text></view>
+    </picker>
+    <view class="row gap pad">
+      <button class="grow" bindtap="cancel" disabled="{{busy}}">取消</button>
+      <button class="grow primary" bindtap="publish" disabled="{{busy}}">保存变更</button>
+    </view>
+  </block>
+  <block wx:else>
+    <view class="card">
+      <view class="title break">{{item.title}}</view>
+      <view class="note pad">{{item.when}}</view>
+      <view class="line" wx:if="{{!item.host}}" bindtap="openService" data-url="{{profileUrl}}">
+        <text class="{{item.available?'tag':'pill subtle'}}">{{item.available?'时段可用':'未覆盖整场活动'}}</text>
+        <text>我的可用时段　›</text>
+      </view>
+    </view>
+    <view class="card" wx:if="{{item.roleChange}}">
+      <view class="between"><text class="title">最近一次调整</text><text class="time">{{item.changed}}</text></view>
+      <view class="label">变更前 · {{item.roleChange.requireBefore?'需确认资格':'无需确认资格'}}</view>
+      <view wx:if="{{!item.roleChange.before.length}}" class="note">不限岗位</view>
+      <view class="note break" wx:for="{{item.roleChange.before}}" wx:key="name" wx:for-item="r">{{r.name}} · 至少 {{r.minimum}} 人　{{r.skill}}</view>
+      <view class="label blue">变更后 · {{item.roleChange.requireAfter?'需确认资格':'无需确认资格'}}</view>
+      <view wx:if="{{!item.roleChange.after.length}}" class="note">不限岗位</view>
+      <view class="break" wx:for="{{item.roleChange.after}}" wx:key="name" wx:for-item="r">{{r.name}} · 至少 {{r.minimum}} 人　{{r.skill}}</view>
+    </view>
+    <view class="card">
+      <view class="between"><text class="title">当前岗位</text>
+        <button class="small" wx:if="{{item.canChange}}" bindtap="edit" disabled="{{busy}}">调整岗位</button>
+      </view>
+      <view wx:if="{{item.requireQualification}}" class="note pad">按岗位逐一确认本人的技能。确认资格不占用名额，报名和候补仍需单独办理。</view>
+      <view class="note pad" wx:if="{{!item.roles.length}}">本场不限岗位。</view>
+      <view class="position" wx:for="{{item.roles}}" wx:key="name" wx:for-item="r">
+        <view class="between gap"><text class="grow break">{{r.name}} · 至少 {{r.minimum}} 人</text>
+          <text class="tag" wx:if="{{item.role===r.name}}">{{item.waiting?'我的候补':'我的报名'}}</text>
+        </view>
+        <view class="note break">{{r.skill||'未指定技能'}}</view>
+        <view class="row gap pad" wx:if="{{item.canQualify || item.canSwitch}}">
+          <block wx:if="{{item.canQualify}}">
+            <text wx:if="{{r.qualified}}" class="tag">资格已确认</text>
+            <button class="small" wx:else data-i="{{index}}" bindtap="qualify" disabled="{{busy}}">确认资格</button>
+          </block>
+          <button wx:if="{{item.canSwitch && item.role!==r.name}}" class="small" data-i="{{index}}" bindtap="switchRole" disabled="{{busy || !r.qualified || !item.available}}">改报该岗</button>
+        </view>
+      </view>
+    </view>
+    <view class="card" wx:if="{{item.checks.length}}">
+      <view class="title">资格核对</view>
+      <view class="note pad">仅显示已报名或候补成员对当前要求的本人声明。</view>
+      <view class="line" wx:for="{{item.checks}}" wx:for-item="row" wx:key="index">
+        <view class="grow break">{{row.name}} · {{row.role||'未指定岗位'}}{{row.waiting?'（候补）':''}}</view>
+        <view class="{{row.qualified?'tag':'pill subtle'}}">{{row.qualified?'已确认':'待确认'}}</view>
+      </view>
+    </view>
+    <view class="card" wx:if="{{item.canRespond}}">
+      <view class="title">请确认新安排</view>
+      <view class="note pad">请先核对活动详情中的时间地点和岗位。退出后会释放名额，不记缺席。</view>
+      <view class="row gap pad">
+        <button class="grow danger" bindtap="respond" data-op="leave" disabled="{{busy}}">无责退出</button>
+        <button class="grow primary" bindtap="respond" data-op="confirm" disabled="{{busy || !item.eligible}}">重新确认参加</button>
+      </view>
+    </view>
+    <button bindtap="openService" data-url="{{activityUrl}}" disabled="{{busy}}">查看活动详情</button>
+  </block>
+</view>
+<view class="wrap empty" wx:elif="{{!busy}}"><button bindtap="reload">重新加载</button></view>

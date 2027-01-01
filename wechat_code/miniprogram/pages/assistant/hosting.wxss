@@ -1,0 +1,133 @@
+@import "./common.wxss";
+
+.holding { padding-top: 0; padding-bottom: calc(68rpx + env(safe-area-inset-bottom)); }
+.creating { padding-bottom: calc(260rpx + env(safe-area-inset-bottom)); }
+.local { padding: 8rpx 0 22rpx; font-size: 25rpx; color: #43607d; }
+.local .small { font-size: 24rpx; padding: 12rpx 20rpx; }
+.banner {
+  position: relative;
+  background: linear-gradient(118deg,#154b9d,#156cac 62%,#0b8290);
+  border-radius: 32rpx;
+  margin-bottom: 24rpx;
+  padding: 32rpx;
+  overflow: hidden;
+  color: white;
+  font-size: 27rpx;
+}
+.headline { font-size: 40rpx; font-weight: 700; letter-spacing: 1rpx; }
+.deck { color: #eef9ff; margin-top: 12rpx; line-height: 1.65; }
+.overview .deck { width: 75%; font-size: 26rpx; }
+.budget {
+  display: inline-block;
+  margin-top: 26rpx;
+  padding: 8rpx 20rpx;
+  background: #ffffff22;
+  border: 1rpx solid #ffffff46;
+  font-size: 24rpx;
+  border-radius: 40rpx;
+}
+.dial,.dial::before,.dial::after {
+  position: absolute;
+  border-radius: 50%;
+  border: 2rpx solid #b4f4e96e;
+}
+.dial { top: 22rpx; right: -60rpx; width: 272rpx; height: 272rpx; transform: rotate(-45deg); }
+.dial::before,.dial::after { content: ""; inset: 38rpx; }
+.dial::after { inset: 78rpx; }
+.dial-line {
+  position: absolute;
+  left: 50%;
+  bottom: 50%;
+  width: 50%;
+  height: 45%;
+  background: linear-gradient(27deg, #89ffe05c, #6ffff100 58%);
+  border-bottom: 3rpx solid #bdfdee;
+  border-radius: 0 100% 0 0;
+}
+.dial-dot {
+  position: absolute;
+  width: 20rpx;
+  height: 20rpx;
+  top: calc(50% - 10rpx);
+  left: calc(50% - 10rpx);
+  background: #dbfff8;
+  border-radius: 50%;
+  box-shadow: 0 0 0 12rpx #c6f1ff30, 76rpx -22rpx 0 -2rpx #a8f3da, -18rpx 80rpx 0 -4rpx #b9f0ff;
+}
+.eyebrow { font-size: 24rpx; color: #d9f6ff; font-weight: 600; }
+.banner .title { margin: 14rpx 0 8rpx; font-size: 37rpx; }
+.next { border-top: 1rpx solid #ffffff49; margin-top: 20rpx; padding-top: 18rpx; }
+.stop-note { margin-bottom: 24rpx; }
+.stop-note .small { margin-top: 12rpx; display: block; width: auto; }
+.badge { flex-shrink: 0; color: #315679; background: #ebf2f9; padding: 6rpx 18rpx; font-size: 24rpx; border-radius: 40rpx; }
+.badge.active { color: #086652; background: #d7faea; }
+.badge.pending,.badge.paused { color: #8d4a09; background: #fff1d6; }
+.intro { margin: -4rpx 0 16rpx; }
+.group { padding: 6rpx 26rpx; }
+.holding .select-row,.holding .link {
+  display: flex;
+  width: 100%;
+  margin: 0;
+  text-align: left;
+  border-radius: 0;
+  background: transparent;
+  padding: 24rpx 0;
+  line-height: 1.5;
+}
+.holding .select-row { color: #18324c; font-size: 29rpx; }
+.holding .select-row .note,.holding .select-row .time { font-weight: 400; }
+.holding .select-row[disabled] { background: transparent !important; }
+.holding .select-row[disabled] .note { color: #78899e; }
+.holding .select-row .arrow { margin: 0; font-size: 38rpx; }
+.holding .select-row.on { color: #114eac; }
+.summary { margin-top: 8rpx; }
+.fact { font-size: 28rpx; line-height: 1.65; padding: 18rpx 0; white-space: pre-line; }
+.fact + .fact,.fact + .link,.link + .link { border-top: 1rpx solid #e9eff7; }
+.check {
+  width: 40rpx;
+  height: 40rpx;
+  border-radius: 12rpx;
+  color: white;
+  text-align: center;
+  line-height: 36rpx;
+  border: 3rpx solid #b6c9dc;
+}
+.check.round { border-radius: 50%; }
+.on .check { background: #215dd7; border-color: #215dd7; }
+.select-row[disabled] .check { background: #e5edf6; border-color: #e5edf6; }
+.quiet { padding: 18rpx 0 0; border-top: 1rpx solid #e9eff7; }
+.clock { background: #edf4ff; border-radius: 14rpx; padding: 10rpx 18rpx; color: #215dd7; }
+.policy { padding: 18rpx 0; }
+.dock {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 4;
+  text-align: center;
+  background: white;
+  box-shadow: 0 -5rpx 25rpx #183e6520;
+  padding: 18rpx 32rpx calc(22rpx + env(safe-area-inset-bottom));
+}
+.dock button,.holding .refresh { width: 100%; }
+.dock button { margin-top: 12rpx; }
+.warn { color: #9b5015; font-size: 25rpx; }
+.manage .small { padding: 19rpx 20rpx; }
+.holding .tab { min-width: 0; width: auto; margin: 0; }
+.timeline { padding: 32rpx; }
+.entry { position: relative; padding: 0 0 30rpx 32rpx; border-left: 3rpx solid #deebfb; }
+.entry:last-child { padding-bottom: 0; border-left-color: transparent; }
+.entry::before {
+  content: "";
+  position: absolute;
+  top: 8rpx;
+  left: -10rpx;
+  width: 17rpx;
+  height: 17rpx;
+  border-radius: 50%;
+  background: #2464cd;
+  box-shadow: 0 0 0 6rpx #eaf2ff;
+}
+.reason { margin-top: 8rpx; font-weight: 600; color: #2153a0; }
+.outcome { margin: 6rpx 0; }
+.entry .note { margin-bottom: 8rpx; }

@@ -43,7 +43,7 @@
         <view class="postTitle break">{{item.title}}</view></view>
       <view class="star {{item.starred?'gold':''}}" catchtap="star" data-id="{{item.id}}" aria-label="{{item.starred?'取消收藏':'收藏'}}">{{item.starred?'★':'☆'}}</view>
     </view>
-    <view class="facts">{{item.when}}　·　{{item.area}}</view>
+    <view class="facts">{{item.when}}　·　{{item.area}}{{item.venue && item.venue!==item.area?' · '+item.venue:''}}</view>
     <view class="between foot">
       <view class="note grow">{{item.author}}<text wx:if="{{item.sample}}"> · 示例</text><text wx:if="{{item.agent}}"> · {{item.agent}}代发</text><text wx:if="{{item.label}}" class="blue"> · {{item.label}}</text></view>
       <view class="row gap" wx:if="{{item.capacity}}"><view class="track"><view style="width:{{item.percent}}%"></view></view><text class="number">报名 {{item.signed}}/{{item.capacity}}</text></view>

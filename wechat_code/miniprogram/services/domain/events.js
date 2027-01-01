@@ -1,11 +1,36 @@
 // 本地活动直接沿用定时需求和报名名单。通知下架只影响新报名，场次仍可管理。
 const { fail, internal } = require('./identity')
+const { canAccessGroup } = require('./groups')
+const positions = require('./positions')
+const { hasPending } = require('./verification')
+const { locationFor, publicText, readVenue, rememberPlace } = require('./location')
 const check = (ok, hint) => {
   if (!ok) fail('INVALID', null, { hint })
 }
 const cancelled = (n) => n.state === 'cancelled' || !!n.cancelledAt
 const live = (n) => n.kind === 'event' && !cancelled(n) && !n.closedAt
+// 转场确认期间原场、新场都暂停招募。广场和活动详情使用同一状态。
+const mergePhase = (n) => n.mergeLock ? (n.provisional ? '转场待确认' : '名额预留中') : ''
+// 调用方负责核验操作者、转场锁和签到状态。已下架的场次取消后也不能重新公开。
+function cancel(n, now) {
+  n.cancelledAt = now
+  for (const e of n.entries) {
+    delete e.inviteUntil
+    delete e.vacancyId
+  }
+  if (n.state !== 'hidden') n.state = 'cancelled'
+}
 const reserved = (e) => !e.waiting || !!e.inviteUntil
+// 空缺关联只用于本地计数，不向候补本人或场次负责人返回。
+function publicEntry({ vacancyId, checkedBy, entry: removedSnapshot, removalId, removedVersion, ...entry }) {
+  return entry
+}
+// 群内复办不进群外广场。退群不代替退出活动，已有报名者保留场次操作。
+function visible(ctx, n) {
+  return !n.groupId || n.ownerId === ctx.userId ||
+    n.entries.some((e) => e.userId === ctx.userId) ||
+    canAccessGroup(ctx.state, ctx.orgId, ctx.userId, n.groupId)
+}
 const ruleFor = (s, n) =>
   s.rules.find((r) => r.orgId === n.orgId && r.ruleVersion === n.ruleVersion)
 const active = (s, n, userId) =>
@@ -57,7 +82,31 @@ function displayConflict(s, n, uid, host) {
 function checkSlot(s, n, uid) {
   check(!conflict(s, n, uid), '这段时间已有其他活动，请先调整日程或退出冲突的活动')
 }
-function exit(s, n, entry, now, reason) {
+// 只记正式名额释放，不把未招满的名额、候补顺延和临时转场当作新空缺。
+function openVacancy(s, n, now) {
+  if (!live(n) || n.provisional || now >= n.start) return
+  if (!s.vacancies) s.vacancies = []
+  s.vacancies.push({
+    id: n.id + ':' + s.vacancies.length,
+    orgId: n.orgId, noticeId: n.id, category: n.category, openedAt: now, filledAt: 0,
+  })
+}
+function availableVacancy(s, n) {
+  const held = new Set(n.entries.filter((e) => e.inviteUntil).map((e) => e.vacancyId))
+  return (s.vacancies || []).find(
+    (v) => v.orgId === n.orgId && v.noticeId === n.id && !v.filledAt && !held.has(v.id)
+  )
+}
+function fillVacancy(s, n, now, invite) {
+  // 旧存档中的候补邀请没有对应的空缺，不能据此补造成功记录。
+  const v = invite
+    ? (s.vacancies || []).find((x) => x.orgId === n.orgId && x.noticeId === n.id && x.id === invite.vacancyId)
+    : availableVacancy(s, n)
+  if (v && !v.filledAt) v.filledAt = now
+  if (invite) delete invite.vacancyId
+}
+function exit(s, n, entry, now, reason, removalId) {
+  if (!entry.waiting) openVacancy(s, n, now)
   if (!s.eventHistory) s.eventHistory = []
   s.eventHistory.push({
     id: n.id,
@@ -66,6 +115,10 @@ function exit(s, n, entry, now, reason) {
     role: entry.role,
     at: now,
     reason,
+    ...(removalId ? {
+      removed: true, removalId, entry: { ...entry }, removedStart: n.start, removedEnd: n.end,
+      removedVersion: n.version,
+    } : {}),
   })
   n.entries = n.entries.filter((e) => e !== entry)
 }
@@ -84,6 +137,14 @@ function gaps(n, rows) {
     ...r,
     gap: Math.max(0, r.minimum - rows.filter((e) => e.role === r.name).length),
   }))
+}
+// 除了总名额，还需给其他必要岗位留够人数。本人换岗、接受邀请时先扣除原占位。
+function roleFits(n, role, exclude) {
+  const taken = n.entries.filter((e) => e !== exclude && reserved(e))
+  if (taken.length >= n.capacity) return false
+  const needed = gaps(n, taken).reduce((sum, r) =>
+    sum + (r.name === role ? Math.max(0, r.gap - 1) : r.gap), 0)
+  return needed <= n.capacity - taken.length - 1
 }
 // 在本机读写前后处理到期任务，使用同一队列，邀请期间占住名额，避免重复转正。
 function advance(s, ctx) {
@@ -114,14 +175,18 @@ function advance(s, ctx) {
     }
     if (now < n.start && n.waitlist && !n.mergeLock) {
       const taken = n.entries.filter(reserved)
-      const queue = n.entries.filter((e) => !reserved(e) && !conflict(s, n, e.userId))
+      const queue = n.entries.filter((e) => !reserved(e) && !conflict(s, n, e.userId) &&
+        positions.eligible(s, n, e.userId, e.role))
       while (taken.length < n.capacity && queue.length) {
         // 优先补缺少的岗位，同等条件按报名先后邀请。
         const needed = gaps(n, taken)
           .filter((r) => r.gap)
           .map((r) => r.name)
         const i = queue.findIndex((e) => needed.includes(e.role))
+        if (i < 0 && !roleFits(n, queue[0].role)) break
         const [e] = queue.splice(i < 0 ? 0 : i, 1)
+        const vacancy = availableVacancy(s, n)
+        if (vacancy) e.vacancyId = vacancy.id
         e.inviteUntil = Math.min(n.start, now + rule.inviteMinutes * 60000)
         notify(services, n, e.userId, '有空缺，请在有效期内接受候补邀请', e.inviteUntil)
         taken.push(e)
@@ -135,13 +200,19 @@ function advance(s, ctx) {
   }
   return changed
 }
-function summary(ctx, n, full) {
+function summary(ctx, n, full, location = locationFor(ctx, n)) {
   const { userId, now, state: s } = ctx
   const host = n.ownerId === userId
+  const show = (text) => (host ? text : publicText(n, text))
   const me = n.entries.find((e) => e.userId === userId)
+  const queue = n.entries.filter((e) => !reserved(e))
   const history = (s.eventHistory || []).filter((h) => h.orgId === n.orgId && h.id === n.id)
   const previous = history.filter((h) => h.userId === userId).pop()
-  if (n.state === 'hidden' && !host && !me && !previous) return null
+  if (n.state === 'hidden' && !host && !me) {
+    // 从历史入口返回的退出回执不能重新暴露已隐藏的通知正文或岗位。
+    if (!full || !previous) return null
+    return { id: n.id, hidden: true, withdrawn: true, entry: null, prior: show(previous.reason) }
+  }
   const rule = ruleFor(s, n)
   const formal = n.entries.filter((e) => !e.waiting)
   const confirmed = formal.filter((e) => e.confirmedAt)
@@ -181,13 +252,17 @@ function summary(ctx, n, full) {
   const mine = host || !!me
   const invites = n.entries.filter((e) => e.inviteUntil).map((e) => e.inviteUntil)
   const confirmBy = n.provisional || rule.confirmRelease ? n.deadline : n.start
+  const merge = n.mergeLock && (s.merges || []).find((m) => m.id === n.mergeLock && m.orgId === n.orgId)
+  // 仅回传本人在这场的预留状态。原报名暂存期间不把它和新场互报为冲突。
+  const transferReserved = !!(merge && merge.state === 'confirming' && !n.provisional &&
+    (merge.holds || []).some((h) => h.noticeId === n.id && h.entry.userId === userId))
   const item = {
     id: n.id,
     orgId: n.orgId,
     hidden: n.state === 'hidden',
-    title: n.title,
+    title: show(n.title),
     version: n.version,
-    place: n.place,
+    ...location,
     area: n.area,
     category: n.category,
     start: n.start,
@@ -197,7 +272,7 @@ function summary(ctx, n, full) {
     capacity: n.capacity,
     host,
     mine,
-    phase,
+    phase: mergePhase(n) || phase,
     ready,
     before,
     canJoin,
@@ -205,12 +280,15 @@ function summary(ctx, n, full) {
     confirmBy,
     archived: !!n.closedAt || cancelled(n),
     waitlist: n.waitlist,
+    waitPosition: queue.indexOf(me) + 1,
+    rolePosition: me ? queue.filter((e) => e.role === me.role).indexOf(me) + 1 : 0,
     full: occupied >= n.capacity,
-    entry: me || null,
+    entry: me ? { ...publicEntry(me), role: show(me.role) } : null,
     owner: username(s, n, n.ownerId),
-    prior: !me && previous ? previous.reason : '',
-    conflict: before && displayConflict(s, n, userId, host),
-    mergeDeadline: n.mergeLock ? (s.merges.find((m) => m.id === n.mergeLock) || {}).expiresAt : 0,
+    prior: !me && !transferReserved && previous ? show(previous.reason) : '',
+    conflict: before && !transferReserved && displayConflict(s, n, userId, host),
+    transferReserved,
+    mergeDeadline: merge ? merge.expiresAt : 0,
     provisional: !!n.provisional,
     mergeLock: n.mergeLock || '',
     count: formal.length,
@@ -222,34 +300,46 @@ function summary(ctx, n, full) {
     canViewNotice: n.state !== 'hidden' || mine,
   }
   if (!full) return item
-  const identify = (e) => ({ ...e, name: username(s, n, e.userId) })
+  const pending = hasPending(s, n)
+  const identify = (e) => ({ ...publicEntry(e), name: username(s, n, e.userId) })
   return {
     ...item,
-    roles,
-    description: n.description,
-    lastChange: n.lastChange || null,
+    roles: roles.map((r) => ({
+      ...r, name: show(r.name), skill: show(r.skill),
+      waitingOnly: !roleFits(n, r.name, me),
+      qualified: positions.qualified(n, userId, r.name),
+    })),
+    available: positions.available(s, n, userId),
+    description: show(n.description),
+    lastChange:
+      n.lastChange && location.canSeePlace && (host || (me && me.reconfirm)) ? n.lastChange : null,
     ruleVersion: n.ruleVersion,
     inviteMinutes: rule.inviteMinutes,
     confirmRelease: rule.confirmRelease,
+    pendingMakeup: host && pending,
+    verifier: (rule.verifierIds || []).includes(userId),
+    canDispute: history.some((h) => h.userId === userId && h.removed),
     canCheck: host && live(n) && now >= n.start,
-    canFinish: host && live(n) && now >= n.end,
+    canFinish: host && !pending && live(n) && now >= n.end,
     canCancel:
-      host && (!n.mergeLock || !!n.provisional) && live(n) && !confirmed.some((e) => e.attendance),
+      host && !pending && (!n.mergeLock || !!n.provisional) && live(n) && !confirmed.some((e) => e.attendance),
     canRemind: host && before && formal.length > confirmed.length,
     canChange:
-      host && !n.mergeLock && live(n) && !confirmed.some((e) => e.attendance) && now < n.end,
+      host && !pending && !n.mergeLock && live(n) && !confirmed.some((e) => e.attendance) && now < n.end,
     canRemove: host && before && !n.mergeLock,
-    roster: host ? n.entries.map(identify) : [],
+    roster: host ? n.entries.map((e) => ({
+      ...identify(e), pendingMakeup: hasPending(s, n, e.userId),
+    })) : [],
     history: host ? history.map(identify).reverse() : [],
     verified: confirmed.filter((e) => e.attendance).length,
     present: confirmed.filter((e) => e.attendance === 'present').length,
-    outcome: n.outcome || '',
+    outcome: show(n.outcome || ''),
     closedAt: n.closedAt || 0,
   }
 }
 function handle(action, ctx) {
   const { state: s, payload: p, userId, orgId, now, services } = ctx
-  const events = s.notices.filter((n) => n.orgId === orgId && n.kind === 'event')
+  const events = s.notices.filter((n) => n.orgId === orgId && n.kind === 'event' && visible(ctx, n))
   if (action === 'list') {
     return {
       orgName: s.orgs.find((o) => o.orgId === orgId).name,
@@ -288,11 +378,16 @@ function handle(action, ctx) {
       '正在确认转场，暂不可更改活动'
     )
   check(live(n), '活动已结束或取消')
+  if (['change', 'cancel', 'finish'].includes(action))
+    check(!hasPending(s, n), '请等待补签复核完成')
   const tell = (uid, text) => notify(services, n, uid, text)
   const tellAll = (text) => n.entries.forEach((e) => tell(e.userId, text))
   if (action === 'confirm' || action === 'accept') {
     check(info.action === action, '名额或邀请已失效，请刷新')
+    positions.assertEligible(s, n, userId, me.role)
+    if (action === 'accept') check(roleFits(n, me.role, me), '当前空缺需留给其他必要岗位')
     checkSlot(s, n, userId)
+    if (action === 'accept') fillVacancy(s, n, now, me)
     me.waiting = false
     me.confirmedAt = now
     delete me.inviteUntil
@@ -326,7 +421,7 @@ function handle(action, ctx) {
           typeof p.reason === 'string' && p.reason.trim() && p.reason.length <= 100,
           '请填写移除原因，最多 100 字'
         )
-        exit(s, n, target, now, '发起人移除 · ' + p.reason.trim())
+        exit(s, n, target, now, '发起人移除 · ' + p.reason.trim(), ctx.id())
         tell(target.userId, '报名已移除 · ' + p.reason.trim())
         break
       case 'change': {
@@ -344,12 +439,18 @@ function handle(action, ctx) {
           typeof place === 'string' && place.trim() && place.length <= 60,
           '请填写地点，最多 60 字'
         )
-        const changed = start !== n.start || end !== n.end || place.trim() !== n.place
+        const venue = readVenue(p.venue, place.trim(), n)
+        const changed =
+          start !== n.start ||
+          end !== n.end ||
+          place.trim() !== n.place ||
+          venue !== (n.venue || '')
         check(changed || deadline !== n.deadline, '安排没有变化')
         if (n.minMinutes) check(end - start >= n.minMinutes * 60000, '新时段短于合办要求的最短时长')
         if (start !== n.start || end !== n.end) checkSlot(s, { ...n, start, end }, userId)
         else check(!displayConflict(s, n, userId, true), '主办人有其他时间冲突，请先调整日程')
         if (changed) {
+          rememberPlace(n, place.trim())
           n.lastChange = { start: n.start, end: n.end, place: n.place, at: now }
           for (const e of n.entries) {
             if (!e.waiting) {
@@ -357,21 +458,21 @@ function handle(action, ctx) {
               e.reconfirm = true
             }
             delete e.inviteUntil
+            delete e.vacancyId
           }
         }
-        Object.assign(n, { start, end, deadline, place: place.trim() })
+        Object.assign(n, { start, end, deadline, venue, place: place.trim() })
         delete n.remindedAt
         tellAll(changed ? '时间或地点有变，正式成员请重新确认' : '报名截止时间已调整')
         break
       }
       case 'cancel':
         check(info.canCancel, '已有核验记录，不能取消活动')
-        n.cancelledAt = now
-        for (const e of n.entries) delete e.inviteUntil
-        if (n.state !== 'hidden') n.state = 'cancelled'
+        cancel(n, now)
         tellAll('活动已取消，无需到场')
         break
       case 'check':
+        check(!hasPending(s, n, p.userId) && !(target && target.makeupApproved), '该成员的补签正在复核或已通过')
         check(
           info.canCheck && target && target.confirmedAt && !target.waiting,
           '只能在开始后核验已确认的成员'
@@ -379,6 +480,7 @@ function handle(action, ctx) {
         check(['present', 'absent'].includes(p.attendance), '请选择到场情况')
         target.attendance = p.attendance
         target.checkedAt = now
+        target.checkedBy = userId
         tell(
           target.userId,
           p.attendance === 'present' ? '已核验到场' : '已记录未到场，如有误请联系发起人'
@@ -420,7 +522,7 @@ for (const [action, fields] of Object.entries({
   leave: 'id version',
   remind: 'id version',
   remove: 'id version userId reason',
-  change: 'id version start end deadline place',
+  change: 'id version start end deadline place venue',
   check: 'id version userId attendance',
   finish: 'id version outcome',
   cancel: 'id version',
@@ -432,4 +534,7 @@ for (const [action, fields] of Object.entries({
     handle: (ctx) => handle(action, ctx),
   }
 }
-module.exports = { extensions, advance, reserved, checkSlot, exit, live, summary, conflict }
+module.exports = {
+  extensions, advance, reserved, checkSlot, exit, live, mergePhase, summary, conflict, cancel,
+  openVacancy, fillVacancy, visible, publicEntry, roleFits,
+}

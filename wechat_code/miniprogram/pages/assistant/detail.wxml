@@ -1,0 +1,95 @@
+<include src="./header.wxml"/>
+<view wx:if="{{ready && scope.active}}" class="wrap">
+  <block wx:if="{{task}}">
+    <view class="card">
+      <view class="between gap">
+        <text class="note grow break">{{task.intentLabel || '待选择意图'}} · 版本 {{task.version}}</text>
+        <text class="{{task.status==='done'?'tag':task.status==='paused'?'pill subtle':'pill'}}">{{task.statusLabel}}</text>
+      </view>
+      <view class="title break goal">{{task.goal}}</view>
+      <view class="note break">{{scope.orgName}} · 截止 {{task.deadlineText}}</view>
+      <view class="demo-note pad">演示，未执行真实业务</view>
+      <view class="break pad">{{task.result}}</view>
+      <view class="note blue break" wx:if="{{task.next}}">下一步　{{task.next}}</view>
+    </view>
+
+    <view class="card" wx:if="{{editing && can.choose}}">
+      <view class="title">{{task.status==='missing'?'补充信息':'修改条件'}}</view>
+      <view class="label">我的目标</view>
+      <textarea value="{{editGoal}}" maxlength="160" bindinput="inputGoal" disabled="{{busy}}"
+        placeholder="写下想做的事，最多 160 字" cursor-spacing="28" />
+      <view class="label">选择意图</view>
+      <view class="intents">
+        <button wx:for="{{intents}}" wx:key="id" class="option {{editIntent===item.id?'primary':''}}"
+          bindtap="pickIntent" data-intent="{{item.id}}" disabled="{{busy}}">{{item.label}}</button>
+      </view>
+      <view class="note pad">目前仅演示任务流程。保存后请核对新的模拟计划。</view>
+      <view class="actions pad">
+        <button wx:if="{{task.status!=='missing'}}" bindtap="edit" disabled="{{busy}}">放弃修改</button>
+        <button class="primary" disabled="{{busy || !editGoal || !editIntent}}" bindtap="saveGoal"
+          data-id="{{task.id}}" data-version="{{task.version}}">保存并核对</button>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="between gap" wx:if="{{task.plan.length}}">
+        <text class="title">模拟计划</text>
+        <text class="note">已完成 {{task.completed}} / {{task.plan.length}} 步</text>
+      </view>
+      <view class="line" wx:for="{{task.plan}}" wx:key="*this">
+        <text class="number {{index<task.completed?'finished':''}}">{{index+1}}</text>
+        <text class="grow break">{{item}}</text>
+        <text wx:if="{{task.failedStep===index+1}}">检查失败</text>
+        <text wx:else>{{index<task.completed?'已完成':task.group===3?'未执行':task.status==='paused'?'已暂停':'等待中'}}</text>
+      </view>
+      <view class="note pad" wx:if="{{can.confirm && !editing}}">
+        仅授权本圈本任务剩余 {{task.plan.length-task.completed}} 步模拟，有效至 {{task.deadlineText}}。每步需手动推进，不会发布活动、报名或发信。
+      </view>
+      <view wx:if="{{halted && task.group!==3}}" class="demo-note pad">已暂停全部自动执行。请先在授权管理中解除暂停。</view>
+      <button wx:if="{{can.confirm && !editing}}" class="primary pad" disabled="{{busy || halted}}"
+        bindtap="perform" data-op="confirm" data-id="{{task.id}}" data-version="{{task.version}}">确认模拟</button>
+      <button wx:if="{{can.step}}" class="primary pad" disabled="{{busy || halted}}"
+        bindtap="perform" data-op="step" data-id="{{task.id}}" data-version="{{task.version}}">推进一步</button>
+      <button wx:if="{{can.resume}}" class="primary pad" disabled="{{busy || halted}}"
+        bindtap="perform" data-op="resume" data-id="{{task.id}}" data-version="{{task.version}}">恢复</button>
+      <view class="actions {{task.plan.length?'pad':''}}">
+        <button wx:if="{{can.choose && !editing}}" bindtap="edit" disabled="{{busy}}">修改条件</button>
+        <button wx:if="{{can.pause}}" bindtap="perform" data-op="pause"
+          data-id="{{task.id}}" data-version="{{task.version}}" disabled="{{busy}}">暂停</button>
+        <button bindtap="reload" disabled="{{busy}}">重新核对</button>
+        <button wx:if="{{can.cancel}}" class="danger" bindtap="perform" data-op="cancel"
+          data-id="{{task.id}}" data-version="{{task.version}}" disabled="{{busy}}">取消任务</button>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="between gap">
+        <text class="title">处理进度</text>
+        <button class="small" bindtap="go" data-page="logs" data-id="{{task.id}}">执行记录　›</button>
+      </view>
+      <view class="timeline">
+        <view class="event" wx:for="{{history}}" wx:key="id">
+          <view class="between gap">
+            <text class="event-title grow break">{{item.actionLabel}}</text>
+            <text class="time">{{item.timeText}}</text>
+          </view>
+          <view class="note break">{{item.result}}</view>
+        </view>
+        <view class="event pending" wx:if="{{task.group!==3}}">
+          <view class="event-title blue">{{task.statusLabel}}</view>
+          <view class="note break">{{task.next}}</view>
+        </view>
+      </view>
+    </view>
+    <view class="card">
+      <view class="line" aria-role="link" bindtap="go" data-page="grants" data-id="{{task.id}}">
+        <text>授权管理</text><text>查看范围与期限　›</text>
+      </view>
+      <view class="line"><text>关联活动</text><text>当前为模拟，未关联真实活动</text></view>
+    </view>
+  </block>
+  <view class="empty card" wx:else>
+    <view>当前身份和圈子下未找到该任务</view>
+    <button class="small pad" disabled="{{busy}}" bindtap="reload">重新核对</button>
+  </view>
+</view>

@@ -1,4 +1,4 @@
-const { request, task, showError } = require('../../services/api')
+const { request, task, showError, demo } = require('../../services/api')
 const labels = { pending: '待审核', active: '已加入', rejected: '已退回', blocked: '已暂停' }
 const tabs = ['', ...Object.keys(labels)]
 Page({
@@ -115,13 +115,19 @@ Page({
       restore: '恢复权限',
     }[op]
     const need = op !== 'approve'
+    // 可编辑弹窗的正文是原因输入框，不能把名额变动说明预填成给成员的理由。
+    const impact = demo && {
+      block: '将释放未开场的报名名额',
+      restore: '已释放名额需重新报名',
+    }[op]
+    const title = need ? label + ' · ' + row.displayName : label
     this.dialogOpen = true
     wx.hideKeyboard()
     wx.showModal({
-      title: need ? label + ' · ' + row.displayName : label,
+      title: impact ? title + '（' + m.userId + '）\n' + impact : title,
       editable: need,
       content: need ? '' : '确认同意 ' + row.displayName + ' 加入圈子？',
-      placeholderText: '请填写处理原因，申请人可见',
+      placeholderText: '请填写处理原因，对方可见',
       success: (r) => {
         if (!r.confirm || this.hidden) return
         task(this, async () => {

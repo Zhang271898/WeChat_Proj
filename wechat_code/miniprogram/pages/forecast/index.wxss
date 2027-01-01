@@ -1,0 +1,31 @@
+.intro {
+  margin: 10rpx 0 24rpx;
+}
+.date {
+  background: #f1f5fa;
+  border-radius: 17rpx;
+  text-align: center;
+  padding: 17rpx 8rpx;
+  font-size: 27rpx;
+}
+.metric {
+  font-size: 36rpx;
+  font-weight: 650;
+  color: #215dd7;
+}
+.panel {
+  background: #eef4fe;
+  color: #245ab9;
+  border-radius: 17rpx;
+  padding: 15rpx 20rpx;
+  font-size: 26rpx;
+}
+.result {
+  font-size: 27rpx;
+  font-weight: 600;
+}
+.section {
+  margin-top: 26rpx;
+  padding-top: 26rpx;
+  border-top: 1rpx solid #edf1f6;
+}

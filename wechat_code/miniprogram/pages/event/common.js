@@ -42,14 +42,16 @@ function format(n) {
       : n.action === 'confirm'
         ? '请在 ' + date(n.confirmBy) + ' 前确认'
         : n.prior
+          ? '上次退出原因 · ' + n.prior
+          : ''
   return {
     ...n,
-    label,
+    label: n.transferReserved ? '原名额已预留' : label,
     brief,
     when: span(n),
     day: split(n.start).date,
     time: split(n.start).time,
-    location: n.area === n.place ? n.area : n.area + ' · ' + n.place,
+    location: [...new Set([n.area, n.venue, n.place].filter(Boolean))].join(' · '),
   }
 }
 function call(action, payload = {}, orgId) {

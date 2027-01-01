@@ -1,0 +1,62 @@
+.intro {
+  margin: 10rpx 0 24rpx;
+}
+.date {
+  background: #f1f5fa;
+  border-radius: 17rpx;
+  text-align: center;
+  color: #324f70;
+  padding: 17rpx 8rpx;
+  font-size: 27rpx;
+}
+.select {
+  color: #215dd7;
+  padding: 10rpx 0;
+  font-weight: 600;
+}
+.stage {
+  margin-top: 24rpx;
+  font-size: 27rpx;
+}
+.stage > text:first-child {
+  width: 136rpx;
+}
+.track {
+  height: 16rpx;
+  border-radius: 10rpx;
+  background: #eaf2ff;
+  overflow: hidden;
+}
+.bar {
+  height: 100%;
+  background: #215dd7;
+  border-radius: 10rpx;
+}
+.count {
+  font-weight: 650;
+  min-width: 64rpx;
+  text-align: right;
+}
+.attendance {
+  margin: 28rpx 0 14rpx;
+  color: #087658;
+  background: #e3f7ef;
+  padding: 18rpx 22rpx;
+  border-radius: 17rpx;
+  font-weight: 600;
+}
+.metric {
+  font-size: 32rpx;
+  color: #215dd7;
+  font-weight: 650;
+}
+.reason {
+  color: #546a86;
+  font-size: 27rpx;
+  padding: 8rpx 0;
+}
+.form {
+  border-top: 1rpx solid #edf1f6;
+  margin: 30rpx 0 10rpx;
+  padding-top: 28rpx;
+}

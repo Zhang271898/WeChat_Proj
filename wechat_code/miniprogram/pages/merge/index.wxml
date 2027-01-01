@@ -1,8 +1,10 @@
 <view class="wrap">
   <view class="heading">合办协作</view>
   <view class="note pad">发布时打开「允许合办建议」，系统会自动匹配同圈相似活动并通知各方。也可以手动查找。</view>
+  <view class="line blue" catchtap="openService" data-url="{{supportLink}}">查看跨类别资源协作　›</view>
   <block wx:if="{{pending.length}}">
     <view class="between pad"><text class="title">待我回复</text><text class="tag">{{pending.length}} 条系统推荐</text></view>
+    <view wx:if="{{orderHint}}" class="note pad">{{orderHint}}</view>
     <view class="card pad" wx:for="{{pending}}" wx:key="id" data-id="{{item.id}}" catchtap="openDetail">
       <view class="between gap"><text class="name grow break">{{item.title}}</text><text class="tag">匹配度 {{item.recommendation.score}}%</text></view>
       <view class="note pad">{{item.sourceCount}} 场 · {{item.place}} · 时段重合 {{item.recommendation.minutes}} 分钟</view>
@@ -34,6 +36,7 @@
       </view>
       <view class="note pad">{{base.when}} · {{base.place}} · {{base.category}}</view>
       <view class="note">已报名 {{base.signed}}/{{base.capacity}} · 最低 {{base.minimum}} 人 · 还缺 {{base.gap}} 人 · 截止 {{base.due}}</view>
+      <view class="line blue" catchtap="openService" data-url="{{flexLink}}">灵活协作 · 设置备选时间和场馆　›</view>
     </view>
 
     <view class="between pad"><text class="title">可合办的需求</text><text class="note">{{candidates.length}} 条</text></view>
@@ -55,10 +58,10 @@
   <view class="between pad"><text class="title">我的合办建议</text><text class="note">{{rows.length}} 条</text></view>
   <view class="empty" wx:if="{{!rows.length}}">{{pending.length?'待回复的推荐已显示在上方':'还没有合办建议'}}</view>
   <view class="card" wx:for="{{rows}}" wx:key="id" data-id="{{item.id}}" catchtap="openDetail">
-    <view class="between"><text class="title break grow">{{item.title}}</text><text class="pill">{{item.stateLabel}}</text></view>
+    <view class="between"><text class="title break grow">{{item.flex?'灵活合办 · ':''}}{{item.title}}</text><text class="pill">{{item.stateLabel}}</text></view>
     <view wx:if="{{item.recommendation}}" class="blue pad">系统推荐 · 匹配度 {{item.recommendation.score}}% {{item.state==='pending'?' · 已同意，等待其他负责人回复':''}}</view>
     <view class="note pad">{{item.when}} · {{item.place}}</view>
-    <view class="note">{{item.sourceCount}} 个来源 · 去重意向 {{item.distinctIntentions}} 人 · 最低 {{item.minimum}} 人{{item.gap?' · 仍缺 '+item.gap+' 人':''}} · 同意转场 {{item.transferYes}} 人</view>
+    <view class="note">{{item.sourceCount}} 个来源 · 原场报名 {{item.distinctIntentions}} 人（去重） · 最低 {{item.minimum}} 人{{item.gap?' · 预计仍缺 '+item.gap+' 人':''}} · 同意转场 {{item.transferYes}} 人</view>
     <view class="note">{{item.deadline}} · 查看协商 ›</view>
   </view>
 </view>

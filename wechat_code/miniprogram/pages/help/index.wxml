@@ -1,0 +1,77 @@
+<view wx:if="{{item}}" class="wrap">
+  <view class="card">
+    <view class="between">
+      <text class="pill">原求助 · {{item.category}}</text>
+      <text class="tag">{{item.status}}</text>
+    </view>
+    <view class="title pad break">{{item.title}}</view>
+    <view class="note">求助截止 {{item.until}}</view>
+    <view class="note pad" wx:if="{{item.canConvert}}">发布后，原求助停止接收响应。向 {{item.count}} 名有效响应者发送邀请，不自动占用名额。邀请在求助或报名任一截止时失效。</view>
+  </view>
+  <block wx:if="{{item.canConvert}}">
+    <view class="card">
+      <view class="title">约定时间</view>
+      <view class="line" wx:for="{{times}}" wx:key="index">
+        <text class="grow">{{labels[index]}}</text>
+        <picker mode="date" start="{{today}}" value="{{item.date}}" data-key="times" data-i="{{index}}" data-field="date" bindchange="input">
+          <view class="timepick">{{item.date}}</view>
+        </picker>
+        <picker mode="time" value="{{item.time}}" data-key="times" data-i="{{index}}" data-field="time" bindchange="input">
+          <view class="timepick">{{item.time}}</view>
+        </picker>
+      </view>
+    </view>
+    <view class="card">
+      <view class="title">活动地点</view>
+      <picker range="{{areas}}" value="{{area}}" data-key="area" bindchange="input">
+        <view class="line">区域<text>{{areas[area]}}　›</text></view>
+      </picker>
+      <view class="label">圈内场地（选填）</view>
+      <input placeholder="例如 文体中心" maxlength="40" data-key="venue" value="{{venue}}" bindinput="input"/>
+      <view class="label">具体集合点（必填）</view>
+      <input placeholder="例如 北门右侧" maxlength="60" data-key="place" value="{{place}}" bindinput="input"/>
+      <view class="note pad">集合点仅发起人和正式报名者可见，请勿在圈内场地重复填写。</view>
+    </view>
+    <view class="card">
+      <view class="title">名额安排</view>
+      <view class="line">最低开展人数<input type="number" maxlength="3" data-key="minimum" value="{{minimum}}" bindinput="input"/></view>
+      <view class="line">名额上限<input type="number" maxlength="3" data-key="capacity" value="{{capacity}}" bindinput="input"/></view>
+      <view class="line">允许候补登记<switch color="#215dd7" checked="{{waitlist}}" data-key="waitlist" bindchange="input"/></view>
+      <view class="note pad">新活动在本圈发布，沿用原求助的标题、说明和分类。图片、原集合点和回报说明不复制。每条求助只能转为一场活动。</view>
+    </view>
+    <button class="primary" bindtap="submit" loading="{{busy}}" disabled="{{busy}}">发布活动并发送邀请</button>
+  </block>
+  <block wx:elif="{{item.event}}">
+    <view class="card">
+      <view class="title break">{{item.event.title}}</view>
+      <view class="label blue">{{item.when}}</view>
+      <view class="line">报名截止<text>{{item.close}}</text></view>
+      <view class="line">区域<text>{{item.event.area}}</text></view>
+      <view wx:if="{{item.event.venue}}" class="line">圈内场地<text class="break">{{item.event.venue}}</text></view>
+      <view class="line" wx:if="{{item.event.recruiting}}">剩余名额<text>{{item.event.remaining}} / {{item.event.capacity}}</text></view>
+      <view class="note pad" wx:if="{{!item.mine && item.event.recruiting}}">正式报名后，可从活动详情查看集合点并确认参加。</view>
+    </view>
+    <view wx:if="{{item.mine}}" class="card">
+      <view class="title">邀请进度</view>
+      <view class="line">已发出<text>{{item.invited}}</text></view>
+      <view class="line">已接受<text>{{item.accepted}}</text></view>
+      <view class="line">已拒绝<text>{{item.declined}}</text></view>
+      <view wx:if="{{item.withdrawn}}" class="line">回复前撤销响应<text>{{item.withdrawn}}</text></view>
+      <view class="note pad">这里仅统计邀请回复，当前报名和候补名单见活动详情。</view>
+    </view>
+    <view class="card" wx:elif="{{item.canReply}}">
+      <view class="title">请在 {{item.replyBy}} 前回复</view>
+      <view class="note pad" wx:if="{{item.event.conflict}}">该时段有其他活动，请先调整日程。</view>
+      <view class="note pad" wx:elif="{{!item.event.remaining}}">名额已满，接受邀请不会自动登记候补。可前往活动详情查看安排。</view>
+      <picker wx:if="{{item.event.roles.length}}" range="{{item.event.roles}}" value="{{role}}" data-key="role" bindchange="input">
+        <view class="line">报名岗位<text>{{item.event.roles[role]}}　›</text></view>
+      </picker>
+      <view class="row gap pad">
+        <button data-decision="decline" bindtap="reply" disabled="{{busy}}">拒绝</button>
+        <button class="primary grow" data-decision="accept" bindtap="reply" disabled="{{busy || item.event.conflict || !item.event.remaining}}">接受并报名</button>
+      </view>
+    </view>
+    <button class="{{item.canReply?'':'primary'}}" data-url="{{eventUrl}}" bindtap="openService" disabled="{{busy}}">查看活动详情</button>
+  </block>
+</view>
+<view wx:elif="{{!busy}}" class="wrap"><button bindtap="reload">重新加载</button></view>

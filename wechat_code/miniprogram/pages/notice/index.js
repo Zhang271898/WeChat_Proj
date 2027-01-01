@@ -19,6 +19,7 @@ const filters = [
       '已截止',
       '已取消',
       '已解决',
+      '已转活动',
       '已下架',
       '可开展',
       '未达标',
@@ -172,7 +173,7 @@ Page({
         (!area || n.area === this.areas[area]) &&
         matchesTime(n, period, now) &&
         (!status || n.status === selected || (selected !== '招募中' && n.phase === selected)) &&
-        [n.title, n.author, n.area, n.place, n.category, n.excerpt]
+        [n.title, n.author, n.area, n.venue, n.place, n.category, n.excerpt]
           .join(' ')
           .toLowerCase()
           .includes(keyword)

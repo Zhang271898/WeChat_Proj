@@ -1,0 +1,21 @@
+.heading {
+  font-size: 36rpx;
+}
+.intro {
+  margin: 12rpx 0 26rpx;
+}
+.summary {
+  background: #f3f7ff;
+  border-radius: 18rpx;
+  padding: 18rpx 22rpx;
+  margin: 22rpx 0;
+}
+.resource {
+  display: flex;
+  margin: 10rpx 0;
+}
+.resource > text {
+  color: #647893;
+  margin-right: 24rpx;
+  flex-shrink: 0;
+}

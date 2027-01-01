@@ -1,7 +1,7 @@
 <view class="wrap footerSpace">
   <view class="between brand">
     <view class="row gap"><image class="logo" src="/assets/logo.png"/><text class="title">聚力同圈</text></view>
-    <picker wx:if="{{demo}}" range="{{users}}" bindchange="changeUser" disabled="{{busy}}">
+    <picker wx:if="{{demo}}" range="{{users}}" value="{{userIndex}}" bindchange="changeUser" disabled="{{busy}}">
       <view class="pill">演示 · {{session.displayName || '切换身份'}} ﹀</view>
     </picker>
     <text wx:else class="tag">微信登录</text>
@@ -16,7 +16,7 @@
           <button class="small primary" data-id="{{org.orgId}}" bindtap="select">{{org.active?'进入圈子':org.state?'查看进度':'申请加入'}}　→</button>
         </view>
       </view>
-      <view class="between pad"><text class="title">发现圈子</text><text class="note">{{visible.length}} 个圈子</text></view>
+      <view class="between pad"><text class="title">发现圈子 · {{visible.length}}</text><text wx:if="{{demo}}" class="blue" catchtap="openService" data-url="../operations/index?mode=create">＋ 创建圈子</text></view>
       <view class="row search"><image src="/assets/search.svg"/><input placeholder="搜索圈子名称" value="{{word}}" bindinput="search" maxlength="40"/></view>
       <view class="tabs"><view wx:for="{{filters}}" wx:key="*this" data-i="{{index}}" class="tab {{filter===index?'selected':''}}" bindtap="filterBy">{{item}}</view></view>
       <view class="card compact" wx:if="{{visible.length}}">
@@ -38,9 +38,15 @@
         <view class="pad break">{{item.title}}</view>
         <view wx:if="{{item.kind==='org'}}" data-id="{{org.orgId}}" bindtap="select" class="blue pad">查看圈子　→</view>
         <view wx:if="{{demo && org.active && item.recordLink}}" catchtap="openService" data-url="{{item.recordLink}}" class="blue pad">查看申诉　→</view>
+        <view wx:if="{{demo && org.active && item.reportLink}}" catchtap="openReport" data-id="{{item.messageId}}" class="blue pad">查看举报　→</view>
         <view wx:if="{{demo && org.active && item.mergeId}}" catchtap="openMerge" data-id="{{item.messageId}}" class="blue pad">{{item.recommendation==='待我回复'?'查看并回复':'查看合办'}}　→</view>
-        <view wx:if="{{demo && org.active && item.eventId}}" catchtap="openService" data-url="../notice/detail?id={{item.eventId}}" class="blue pad">查看活动　→</view>
-        <view wx:elif="{{demo && org.active && (item.kind==='event' || item.kind==='report') && item.targetId}}" catchtap="openService" data-url="../notice/detail?id={{item.targetId}}" class="blue pad">查看需求　→</view>
+        <view wx:if="{{demo && org.active && item.supportLink}}" catchtap="openService" data-url="{{item.supportLink}}" class="blue pad">查看资源协作　→</view>
+        <view wx:if="{{demo && org.active && item.positionLink}}" catchtap="openService" data-url="{{item.positionLink}}" class="blue pad">查看岗位　→</view>
+        <view wx:elif="{{demo && org.active && item.verificationLink}}" catchtap="openService" data-url="{{item.verificationLink}}" class="blue pad">查看复核进度　→</view>
+        <view wx:elif="{{demo && org.active && item.groupLink}}" catchtap="openService" data-url="{{item.groupLink}}" class="blue pad">进入活动群　→</view>
+        <view wx:elif="{{demo && org.active && item.helpLink}}" catchtap="openService" data-url="{{item.helpLink}}" class="blue pad">查看求助转场邀请　→</view>
+        <view wx:elif="{{demo && org.active && item.eventId}}" catchtap="openService" data-url="../notice/detail?id={{item.eventId}}" class="blue pad">查看活动　→</view>
+        <view wx:elif="{{demo && org.active && item.kind==='event' && item.targetId}}" catchtap="openService" data-url="../notice/detail?id={{item.targetId}}" class="blue pad">查看需求　→</view>
       </view>
       <button wx:if="{{cursor}}" bindtap="next">加载更多</button>
       <view class="empty" wx:if="{{!messages.length}}">{{unreadOnly?'没有未读消息':'这个圈子暂时没有消息'}}</view>
@@ -50,16 +56,27 @@
         <view class="between"><text class="heading">{{session.displayName}}</text><text class="tag">{{org.admin?'管理员':org.state || '访客'}}</text></view>
         <view class="note pad break" bindtap="copy">用户编号　{{session.userId}}　复制</view>
         <view class="line pad" data-id="{{org.orgId}}" bindtap="select"><text>当前圈子</text><text>{{org.name}}　›</text></view>
+        <view class="line" wx:if="{{demo}}" catchtap="openService" data-url="../assistant/index" aria-role="link" hover-class="navigator-hover"><text class="blue">聚力智能助手</text><text>本地演示　›</text></view>
         <view class="line" wx:if="{{org.active && demo}}" catchtap="openService" data-url="../notice/index?tab=mine"><text>我的发布</text><text>管理　›</text></view>
         <view class="line" wx:if="{{org.active && demo}}" catchtap="openService" data-url="../notice/index?tab=schedule"><text>我的日程</text><text>参与和发起　›</text></view>
+        <view class="line" wx:if="{{org.active && demo}}" catchtap="openService" data-url="../group/index?orgId={{org.orgId}}"><text>我的活动群</text><text>消息与复办　›</text></view>
+        <view class="line" wx:if="{{org.active && demo}}" catchtap="openService" data-url="../positions/index?orgId={{org.orgId}}"><text>我的可用时段</text><text>报名与补位　›</text></view>
+        <view class="line" wx:if="{{org.active && demo}}" catchtap="openService" data-url="../verification/index?orgId={{org.orgId}}"><text>核验与复核</text><text>补签、移除争议　›</text></view>
+        <view class="line" wx:if="{{org.admin && demo}}" catchtap="openService" data-url="../operations/index?orgId={{org.orgId}}"><text>圈子管理</text><text>名单、交接与规则模板　›</text></view>
+        <view class="line" wx:if="{{org.admin && demo}}" catchtap="openService" data-url="../statistics/index?orgId={{org.orgId}}"><text>协作效益</text><text>统计与试点记录　›</text></view>
+        <view class="line" wx:if="{{org.admin && demo}}" catchtap="openService" data-url="../forecast/index?orgId={{org.orgId}}"><text>预测复验</text><text>缺员误报与漏报　›</text></view>
         <view class="line" wx:if="{{org.active && demo}}" catchtap="openService" data-url="../record/index"><text>我的履约</text><text>记录与申诉　›</text></view>
+        <view class="line" wx:if="{{org.active && demo}}" catchtap="openService" data-url="../report/index?mine=1"><text>我的举报</text><text>进度与反馈　›</text></view>
+        <view class="line" wx:if="{{org.admin && demo}}" catchtap="openService" data-url="../report/index"><text>举报处理</text><text>待办与记录　›</text></view>
         <view class="line" wx:if="{{org.active && demo}}" catchtap="openService" data-url="../merge/index"><text>合办协作</text><text>聚合与成局　›</text></view>
+        <view class="line" wx:if="{{org.active && demo}}" catchtap="openService" data-url="../support/index?orgId={{org.orgId}}"><text>资源协作</text><text>跨类别邀请与进度　›</text></view>
         <view catchtap="openService" hover-class="navigator-hover" aria-role="link" class="line" wx:if="{{org.admin}}" data-url="admin"><text>成员审核</text><text>管理　›</text></view>
         <view catchtap="openService" hover-class="navigator-hover" aria-role="link" class="line" wx:if="{{org.active}}" data-url="rules"><text>协作规则</text><text>查看　›</text></view>
         <view catchtap="openService" hover-class="navigator-hover" aria-role="link" class="line" wx:if="{{org.active}}" data-url="grant"><text>代发授权</text><text>管理　›</text></view>
       </view>
-      <view class="card"><view class="title">提醒偏好</view><view class="note">仅记录本圈提醒意愿，不会自动订阅微信通知。</view>
-        <view class="line" wx:for="{{prefs}}" wx:key="kind"><text>{{item.name}}</text><switch color="#215dd7" disabled="{{busy}}" checked="{{item.enabled}}" data-kind="{{item.kind}}" bindchange="preference"/></view>
+      <view class="card"><view class="title">提醒偏好</view>
+        <view class="note">{{org.blocked?'本圈权限已暂停，恢复后可修改提醒偏好。':'仅记录本圈提醒意愿，不会自动订阅微信通知。'}}</view>
+        <view class="line" wx:for="{{prefs}}" wx:key="kind"><text>{{item.name}}</text><switch color="#215dd7" disabled="{{busy || org.blocked}}" checked="{{item.enabled}}" data-kind="{{item.kind}}" bindchange="preference"/></view>
       </view>
       <button wx:if="{{demo}}" bindtap="reset">重置本机演示</button>
     </block>

@@ -1,0 +1,56 @@
+<include src="./header.wxml"/>
+<view wx:if="{{ready && scope.active}}" class="wrap">
+  <view wx:if="{{!filterId}}" class="card between gap" wx:for="{{repeats}}" wx:key="id" data-page="repeat" data-id="{{item.id}}" bindtap="go">
+    <view class="grow"><view class="title break">{{item.title}}</view><view class="note break">{{item.last}}</view></view>
+    <text class="blue">周期记录　›</text>
+  </view>
+  <view wx:if="{{!filterId}}" class="card between gap" wx:for="{{hosts}}" wx:key="id" data-page="hosting" data-id="{{item.id}}" bindtap="go">
+    <view class="grow"><view class="title break">{{item.title}}</view><view class="note break">{{item.last}}</view></view>
+    <text class="blue">托管记录　›</text>
+  </view>
+  <block wx:if="{{orders.length && !filterId}}">
+    <view class="between"><text class="title">对话操作记录</text><text class="note">本圈 · 本人单次操作</text></view>
+    <view class="card pad operation-list">
+      <view class="line" wx:for="{{orders}}" wx:key="id" data-page="review" data-id="{{item.id}}" bindtap="go" aria-role="link">
+        <view class="grow">
+          <view class="op-name">{{item.label}} · {{item.title}}</view>
+          <view class="time">{{item.at}} · {{item.result || item.statusText}}</view>
+          <view wx:if="{{item.requestId}}" class="time break">业务单号　{{item.requestId}}</view>
+        </view>
+        <text class="blue">查看　›</text>
+      </view>
+    </view>
+  </block>
+  <view class="section-head">模拟任务记录</view>
+  <picker range="{{choices}}" range-key="label" value="{{selected}}" bindchange="selectTask" disabled="{{busy || choices.length<2}}">
+    <view class="card between gap filter">
+      <view class="grow">
+        <view class="note">按任务筛选</view>
+        <view class="filter-label break">{{choices[selected].label}}</view>
+      </view>
+      <text wx:if="{{choices.length>1}}" class="pill">切换 ﹀</text>
+    </view>
+  </picker>
+  <view class="demo-note">演示，未执行真实业务。系统原有自动推荐由原业务触发，不计入助手受托操作。</view>
+  <view class="section-head between">
+    <text>共 {{visibleCount}} 条</text><text class="time">最新记录在前</text>
+  </view>
+  <view wx:if="{{!visibleCount}}" class="card empty">{{filterId?'这项任务还没有执行记录':'本圈暂无模拟任务记录'}}</view>
+  <block wx:for="{{logs}}" wx:key="id">
+    <view wx:if="{{!filterId || item.taskId===filterId}}" class="card break">
+      <view class="between gap">
+        <text class="{{item.source==='助手受托操作'?'tag':item.source==='本人操作'?'pill':'pill subtle'}}">{{item.source}}</text>
+        <text class="time">{{item.timeText}}</text>
+      </view>
+      <view class="log-action">{{item.actionLabel}}</view>
+      <view>{{item.result}}</view>
+      <view wx:if="{{item.basis}}" class="note log-basis">依据 · {{item.basis}}</view>
+      <view wx:if="{{item.taskId}}" class="between log-target" data-page="detail" data-id="{{item.taskId}}" bindtap="go"
+        aria-role="link" hover-class="navigator-hover">
+        <view class="grow blue">{{item.goal}}</view>
+        <text wx:if="{{item.version}}" class="time">版本 {{item.version}}</text>
+        <text class="arrow">›</text>
+      </view>
+    </view>
+  </block>
+</view>

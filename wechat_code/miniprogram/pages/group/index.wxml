@@ -1,0 +1,140 @@
+<view class="wrap">
+  <block wx:if="{{rows}}">
+    <view class="heading">我的活动群</view>
+    <view class="note">仅限小程序内讨论。下拉刷新消息和未读数。</view>
+    <view class="card empty pad" wx:if="{{!rows.length}}">暂无活动群。发起人和正式报名者可从活动详情进入，主动退出的群不能重新加入。</view>
+    <view class="card between gap pad" wx:for="{{rows}}" wx:key="groupId" data-url="{{item.url}}" bindtap="openService">
+      <view class="grow">
+        <view class="title break">{{item.title}}</view>
+        <text class="time">{{item.host ? '群主' : '群成员'}}</text>
+      </view>
+      <text class="pill" wx:if="{{item.unread}}">{{item.unread}} 条未读</text>
+      <text class="arrow">›</text>
+    </view>
+  </block>
+
+  <block wx:elif="{{draft}}">
+    <view class="heading">群内复办</view>
+    <view class="note">按当前圈子规则重新发布。原报名、代发授权、核验信息和图片不会带入。仅群内招募，不参与合办匹配。</view>
+    <view class="card pad">
+      <view class="title">活动内容</view>
+      <view class="label">标题</view>
+      <input value="{{draft.title}}" data-key="title" bindinput="field" maxlength="40" placeholder="活动名称"/>
+      <view class="label">需求说明</view>
+      <textarea value="{{draft.description}}" data-key="description" bindinput="field" maxlength="600" placeholder="活动内容和参与要求"/>
+      <view class="label">回报说明（选填）</view>
+      <input value="{{draft.reward}}" data-key="reward" bindinput="field" maxlength="80" placeholder="可提供的回报"/>
+      <picker range="{{categories}}" data-key="category" bindchange="field">
+        <view class="line">分类<text>{{draft.category}}　›</text></view>
+      </picker>
+      <picker range="{{areas}}" data-key="area" bindchange="field">
+        <view class="line">区域<text>{{draft.area}}　›</text></view>
+      </picker>
+      <view class="label">圈内场地（选填）</view>
+      <input value="{{draft.venue}}" data-key="venue" bindinput="field" maxlength="40" placeholder="例如文体中心"/>
+      <view class="label">具体集合点（必填）</view>
+      <input value="{{draft.place}}" data-key="place" bindinput="field" maxlength="60" placeholder="请重新填写具体集合点"/>
+      <view class="note pad">仅发起人和新场正式报名者可见。请勿在其他字段填写门牌或路线。</view>
+    </view>
+    <view class="card">
+      <view class="title">新场时间</view>
+      <view class="line" wx:for="{{draft.times}}" wx:key="index">
+        <text class="grow">{{labels[index]}}</text>
+        <picker mode="date" value="{{item.date}}" start="{{today}}" data-key="times" data-i="{{index}}" data-field="date" bindchange="field">
+          <view class="tag">{{item.date}}</view>
+        </picker>
+        <picker mode="time" value="{{item.time}}" data-key="times" data-i="{{index}}" data-field="time" bindchange="field">
+          <view class="tag">{{item.time}}</view>
+        </picker>
+      </view>
+    </view>
+    <view class="card">
+      <view class="title">名额与岗位</view>
+      <view class="line">最低开展人数<input type="number" value="{{draft.minimum}}" data-key="minimum" bindinput="field" maxlength="3"/></view>
+      <view class="line">名额上限<input type="number" value="{{draft.capacity}}" data-key="capacity" bindinput="field" maxlength="3"/></view>
+      <view class="line">允许登记候补<switch checked="{{draft.waitlist}}" data-key="waitlist" bindchange="field" color="#215dd7"/></view>
+      <view class="pad" wx:for="{{draft.roles}}" wx:key="index">
+        <view class="between">
+          <text class="label">岗位 {{index+1}}</text>
+          <button class="small danger" data-i="{{index}}" bindtap="role">移除</button>
+        </view>
+        <input placeholder="岗位名称" value="{{item.name}}" data-key="roles" data-i="{{index}}" data-field="name" bindinput="field" maxlength="16"/>
+        <view class="line">岗位最低人数<input type="number" maxlength="3" value="{{item.minimum}}" data-key="roles" data-i="{{index}}" data-field="minimum" bindinput="field"/></view>
+        <input placeholder="技能要求（选填）" value="{{item.skill}}" data-key="roles" data-i="{{index}}" data-field="skill" bindinput="field" maxlength="60"/>
+      </view>
+      <button class="small pad" wx:if="{{draft.roles.length<5}}" bindtap="role">＋ 添加岗位</button>
+      <view class="line" wx:if="{{draft.roles.length}}">重新确认岗位技能<switch checked="{{draft.requireQualification}}" color="#215dd7" data-key="requireQualification" bindchange="field"/></view>
+    </view>
+    <view class="row gap">
+      <button bindtap="cancel" disabled="{{busy}}">放弃草稿</button>
+      <button class="primary grow" bindtap="publish" disabled="{{busy}}">发布到群内</button>
+    </view>
+  </block>
+
+  <block wx:elif="{{item}}">
+    <view class="between gap">
+      <text class="title grow break">{{item.title}}</text>
+      <text class="pill">{{item.members.length}} 人</text>
+    </view>
+    <view class="tabs">
+      <view wx:for="{{tabs}}" wx:key="*this" wx:for-item="label" class="tab {{tab===index?'selected':''}}" data-i="{{index}}" bindtap="tab">
+        {{label}}<text wx:if="{{!index && item.unread}}"> ({{item.unread}})</text>
+      </view>
+    </view>
+
+    <block wx:if="{{tab===0}}">
+      <view class="card">
+        <textarea maxlength="300" value="{{text}}" placeholder="写下讨论内容，请勿发送具体集合点或个人隐私" data-key="text" bindinput="input" cursor-spacing="60"/>
+        <view class="between pad">
+          <view class="row gap grow" wx:if="{{item.host}}">
+            <switch color="#215dd7" checked="{{announcement}}" data-key="announcement" bindchange="input"/>
+            <text class="note">发群通知</text>
+          </view>
+          <text wx:else class="time">{{text.length}} / 300</text>
+          <button class="primary small" disabled="{{busy || !text}}" bindtap="send">{{announcement ? '通知全群' : '发送'}}</button>
+        </view>
+      </view>
+      <view class="between"><text class="label">最新消息</text><text class="time">下拉刷新</text></view>
+      <view class="card empty" wx:if="{{!item.messages.length}}">暂无消息，先和大家打个招呼吧</view>
+      <view wx:for="{{item.messages}}" wx:key="id" wx:for-item="msg" class="card message {{msg.kind==='text'?'':'announcement'}}">
+        <view class="between gap">
+          <view class="grow break">
+            <text class="blue">{{msg.mine?'我':msg.sender}}</text>
+            <text class="tag" wx:if="{{msg.kind==='announcement'}}">群通知</text>
+            <text class="tag" wx:elif="{{msg.kind==='repeat'}}">复办</text>
+            <text class="tag" wx:elif="{{msg.kind==='recruit'}}">补招</text>
+          </view>
+          <text class="time">{{msg.time}}</text>
+        </view>
+        <view class="body break">{{msg.text}}</view>
+        <button wx:if="{{msg.url}}" class="small pad" data-url="{{msg.url}}" bindtap="openService">查看场次</button>
+      </view>
+    </block>
+    <block wx:elif="{{tab===1}}">
+      <view class="note">每场需单独报名，收到邀请不会占用名额。</view>
+      <view class="card pad" wx:for="{{item.events}}" wx:for-item="event" wx:key="id">
+        <view class="title break">{{event.title}}</view>
+        <view class="note">{{event.when}}　{{event.closed?'已结案':event.seats?'可报名 '+event.seats+' 人':'暂无空余名额'}}</view>
+        <view class="row gap pad">
+          <button class="small primary" data-url="{{event.url}}" bindtap="openService">查看场次</button>
+          <button class="small" wx:if="{{event.canRepeat}}" data-id="{{event.id}}" bindtap="edit" disabled="{{busy}}">复办</button>
+          <picker wx:if="{{event.candidates.length}}" range="{{event.candidates}}" range-key="name" data-id="{{event.id}}" bindchange="recruit" disabled="{{busy}}">
+            <view class="pill recruit">定向补招 ﹀</view>
+          </picker>
+        </view>
+      </view>
+    </block>
+    <block wx:else>
+      <view class="card">
+        <view class="line" wx:for="{{item.members}}" wx:for-item="person" wx:key="userId">
+          <view class="break">{{person.name}}{{person.me?'（我）':''}}</view>
+          <text>{{person.host?'群主':'群成员'}}</text>
+        </view>
+      </view>
+      <view class="note">群成员按有效场次和正式报名更新。退出群聊不会取消报名。</view>
+      <button class="danger pad" bindtap="leave" disabled="{{busy}}">退出活动群</button>
+    </block>
+  </block>
+  <view class="loading" wx:if="{{busy}}">正在加载…</view>
+  <view wx:elif="{{!item && !rows}}" class="card empty">暂时无法查看活动群，请核对身份后下拉刷新。</view>
+</view>

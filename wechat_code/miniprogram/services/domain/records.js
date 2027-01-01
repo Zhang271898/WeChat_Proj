@@ -1,5 +1,6 @@
 // 履约只读取已结案活动的原记录。申诉单单独存放，报名名单不携带申诉材料。
-const { fail } = require('./identity')
+const { fail, internal } = require('./identity')
+const { locationFor, publicText } = require('./location')
 const results = { present: '已到场', absent: '未到场', closed: '已结案' }
 function reason(value) {
   if (typeof value !== 'string' || !value.trim() || value.length > 300)
@@ -8,17 +9,40 @@ function reason(value) {
 }
 function reviewer(s, n, applicant) {
   const rule = s.rules.find((r) => r.orgId === n.orgId && r.ruleVersion === n.ruleVersion)
+  const e = n.entries.find((row) => row.userId === applicant)
   const admins = s.members.filter(
     (m) =>
       m.orgId === n.orgId &&
       m.role === 'admin' &&
       m.status === 'active' &&
-      ![applicant, n.ownerId, n.authorId].includes(m.userId)
+      ![applicant, n.ownerId, n.authorId, e && e.checkedBy].includes(m.userId)
   )
   // 优先使用该场活动的规则快照。当指定人需要回避时，交给本圈其他管理员。
-  return admins.find((m) => rule && rule.reviewerIds.includes(m.userId)) || admins[0]
+  const priority = (rule && rule.reviewerIds) || []
+  return priority.map((id) => admins.find((m) => m.userId === id)).find(Boolean) || admins[0]
 }
-function list({ state: s, orgId, userId, services }) {
+// 交接后，待处理申诉不能继续留在已卸任的账号名下。已结案的处理人保持不变。
+function advance(s, clock) {
+  let changed = false
+  for (const a of s.appeals || []) {
+    if (a.status !== 'pending') continue
+    const n = (s.notices || []).find((x) => x.orgId === a.orgId && x.id === a.eventId)
+    if (!n) continue
+    const next = reviewer(s, n, a.userId)
+    const uid = next ? next.userId : ''
+    if (uid === a.reviewerId) continue
+    a.reviewerId = uid
+    internal(s, clock, a.orgId).notify({
+      kind: 'appeal', recipientId: uid || a.userId,
+      targetId: uid ? 'review:' + a.id : 'record:' + n.id,
+      title: uid ? '有一项到场申诉已转交给你复核' : '暂无独立管理员，申诉保留并等待重新分配',
+    })
+    changed = true
+  }
+  return changed
+}
+function list(ctx) {
+  const { state: s, orgId, userId, services } = ctx
   const admin = services.access('record.list').role === 'admin'
   const local = (x) => x.orgId === orgId
   const events = new Map((s.notices || []).filter(local).map((n) => [n.id, n]))
@@ -41,6 +65,8 @@ function list({ state: s, orgId, userId, services }) {
     )
       continue
     const entry = n && n.entries.find((e) => e.userId === r.userId)
+    const location = n && locationFor(ctx, n)
+    const show = (text) => publicText(n, text)
     const assigned = a && s.profiles.find((u) => u.userId === a.reviewerId)
     const file =
       a &&
@@ -56,15 +82,15 @@ function list({ state: s, orgId, userId, services }) {
     const row = {
       id: r.eventId,
       category: r.category,
-      title: r.title,
+      title: show(r.title),
       role: r.role,
       result: r.result,
       label: results[r.result],
       closedAt: r.closedAt,
       start: n && n.start,
       checkedAt: entry && entry.checkedAt,
-      place: n && n.place,
-      outcome: n && n.outcome,
+      place: location && (location.place || location.venue || n.area),
+      outcome: n && show(n.outcome),
       canViewEvent:
         !!n && (mine || n.state !== 'hidden' || n.entries.some((e) => e.userId === userId)),
       canAppeal: !!(
@@ -81,12 +107,12 @@ function list({ state: s, orgId, userId, services }) {
             reviewer:
               assigned && !s.hidden.some((x) => local(x) && x.userId === assigned.userId)
                 ? assigned.name
-                : '管理员',
+                : a.reviewerId ? '管理员' : '等待重新分配',
             status: a.status,
             original: results[a.original],
-            reason: a.reason,
+            reason: show(a.reason),
             at: a.at,
-            feedback: a.feedback || '',
+            feedback: show(a.feedback || ''),
             decidedAt: a.decidedAt || 0,
             proof: file ? file.storageId : '',
           }
@@ -159,6 +185,7 @@ function apply({ state: s, orgId, userId, payload: p, services, now, id }) {
   return { id: a.id }
 }
 function decide({ state: s, orgId, userId, payload: p, services, now }) {
+  services.access('appeal.decide')
   const a = (s.appeals || []).find((x) => x.orgId === orgId && x.id === p.id)
   if (!a || a.reviewerId !== userId || a.userId === userId) fail('DENIED')
   if (a.status !== 'pending') fail('STALE')
@@ -170,6 +197,7 @@ function decide({ state: s, orgId, userId, payload: p, services, now }) {
   const n = (s.notices || []).find((x) => x.orgId === orgId && x.id === a.eventId && x.closedAt)
   if (!n || [n.ownerId, n.authorId].includes(userId)) fail('DENIED')
   const entry = n.entries.find((e) => e.userId === a.userId)
+  if (entry && entry.checkedBy === userId) fail('DENIED')
   if (!r || !entry || r.result !== a.original || entry.attendance !== a.original) fail('STALE')
   a.feedback = reason(p.reason)
   a.status = p.decision
@@ -197,4 +225,4 @@ const extensions = {
   'appeal.create': { member: true, write: true, fields: 'eventId reason fileId', handle: apply },
   'appeal.decide': { admin: true, write: true, fields: 'id decision reason', handle: decide },
 }
-module.exports = { extensions }
+module.exports = { extensions, advance }

@@ -201,10 +201,12 @@ test('代理只能代发，有效期、撤销和成员暂停立即生效，所�
   const n = await detail(id)
   assert.equal(n.viaMe, true)
   assert.equal(n.mine, false)
+  assert.ok(!JSON.stringify(n).includes('广场'))
   await assert.rejects(call('form', { id }), { code: 'DENIED' })
   await assert.rejects(call('state', { id, version: 1, state: 'hidden' }), { code: 'DENIED' })
   as(2)
   assert.equal((await detail(id)).mine, true)
+  assert.equal((await detail(id)).place, '广场')
   await request('grant.change', { decision: 'revoke', agentId: 'u04', grantId })
   as(3)
   await assert.rejects(call('create', { grantId, draft: draft() }), { code: 'DENIED' })
@@ -286,6 +288,163 @@ test('关闭候补时满员不可再报，截止后禁止编辑和报名，旧�
   await assert.rejects(call('update', { id, version: 2, draft: draft() }), { code: 'INVALID' })
   as(1)
   await assert.rejects(join(id, 2), { code: 'INVALID' })
+})
+const point = '北侧楼梯口B317'
+const photo = 'wxfile://usr/jl-notice-123.jpg'
+function privateFree(value, ...secrets) {
+  for (const secret of [point, photo, ...secrets])
+    assert.ok(!JSON.stringify(value).includes(secret), '未授权返回了 ' + secret)
+}
+async function checkViews(id, ...secrets) {
+  for (const action of ['notice.list', 'event.list', 'notice.detail', 'event.detail', 'inbox.list']) {
+    const data = await request(action, action.endsWith('.detail') ? { id } : {})
+    privateFree(data, ...secrets)
+  }
+}
+test('A1 旧活动的具体地点、图片和正文引用不会进入搜索、摘要、分享或复制内容', async () => {
+  const id = await create({ publicSummary: true, place: point, images: [photo] })
+  const old = initial().notices.find((n) => n.id === id)
+  delete old.venue
+  old.title += point
+  old.description += '，到北侧楼梯口 B317集合'
+  old.reward = point
+  old.roles[0].skill = '前往' + point
+  const page = await open('detail', { id })
+  assert.equal(page.data.item.place, point)
+  page.copy()
+  privateFree([clip, page.onShareAppMessage()])
+  as(4)
+  const summary = await detail(id)
+  assert.equal(summary.area, '东区')
+  privateFree(summary)
+  as(3)
+  await checkViews(id)
+  await page.onShow()
+  privateFree(page.data)
+  assert.ok(!page.data.item.description.includes('B317'))
+  const board = await open('index')
+  board.search(evt({}, point))
+  assert.equal(board.data.rows.length, 0)
+  assert.equal(initial().notices.find((n) => n.id === id).place, point)
+  await join(id)
+  privateFree(initial().messages.filter((x) => x.targetId === 'event:' + id))
+})
+test('A1 发布人分享和访客打开链接时只展示区域，圈内场地不随标题公开', async () => {
+  const venue = '艺术中心'
+  const id = await create({ title: venue + '读书会', venue, place: point, publicSummary: true })
+  const page = await open('detail', { id })
+  page.copy()
+  privateFree([clip, page.onShareAppMessage()], venue)
+  as(4)
+  privateFree(await detail(id), venue)
+  as(3)
+  assert.equal((await detail(id)).venue, venue)
+})
+test('A1 旧岗位名引用集合点时仍可选择岗位并正确报名', async () => {
+  const id = await create({ place: point })
+  const role = point + '引导员'
+  initial().notices.find((n) => n.id === id).roles[0].name = role
+  as(3)
+  const page = await open('detail', { id })
+  privateFree(page.data)
+  await op(page, 'join')
+  assert.equal(page.data.item.place, point)
+  assert.equal(initial().notices.find((n) => n.id === id).entries[0].role, role)
+})
+test('A1 连续改期后，新报名者看不到曾用地点，取消后从旧链接重进也不再显示图片', async () => {
+  const id = await create({ place: point, description: '在' + point + '报到', images: [photo] })
+  const mid = '中庭C165'
+  const last = '东门D824'
+  for (const place of [mid, last]) {
+    const { start, end, deadline, version } = await detail(id)
+    await request('event.change', { id, version, deadline, start, end, place })
+  }
+  as(3)
+  await join(id, 3)
+  const before = await detail(id)
+  assert.equal(before.place, last)
+  assert.ok(!JSON.stringify(before).includes(point))
+  assert.ok(!JSON.stringify(before).includes(mid))
+  as(2)
+  await request('event.cancel', { id, version: 4 })
+  as(3)
+  await checkViews(id, mid, last)
+})
+test('A1 正式报名可见，管理员、候补与获邀未接受者不可见，补位和退出即时生效', async () => {
+  const id = await create({ place: point, images: [photo], venue: '实训中心' })
+  as(1)
+  await checkViews(id)
+  assert.equal((await detail(id)).venue, '实训中心')
+  as(3)
+  await join(id)
+  const n = await detail(id)
+  assert.equal(n.place, point)
+  assert.equal(n.session.place, point)
+  assert.deepEqual(n.images, [photo])
+  as(1)
+  await join(id, 2)
+  await checkViews(id)
+  as(3)
+  await request('event.leave', { id, version: 3 })
+  await checkViews(id)
+  as(1)
+  const invite = await detail(id)
+  assert.ok(invite.entry.inviteUntil)
+  await checkViews(id)
+  await request('event.accept', { id, version: invite.version })
+  assert.equal((await detail(id)).place, point)
+  as(2)
+  await request('event.remove', { id, userId: 'u01', version: (await detail(id)).version, reason: point })
+  as(1)
+  await checkViews(id)
+})
+test('A1 改期前后地点、旧消息和暂停权限按当前身份过滤', async () => {
+  const id = await create({ place: point, publicSummary: true, images: [photo] })
+  as(3)
+  await join(id)
+  initial().messages.find((x) => x.targetId === 'event:' + id).title += point
+  as(2)
+  const { version, start, end, deadline } = await detail(id)
+  const next = '楼下A739'
+  await request('event.change', { id, version, start, end, deadline, place: next, venue: '实验楼' })
+  as(1)
+  await checkViews(id, next)
+  as(3)
+  const n = await detail(id)
+  assert.equal(n.place, next)
+  assert.equal(n.session.lastChange.place, point)
+  assert.equal(n.venue, '实验楼')
+  as(1)
+  await request('org.decide', { memberId: 'mu04', version: 1, decision: 'block', reason: '暂停' })
+  as(3)
+  privateFree(await request('inbox.list'), next)
+  for (const action of ['notice.detail', 'event.detail'])
+    await assert.rejects(request(action, { id }), { code: 'DENIED' })
+})
+test('A1 圈内场地可编辑和检索，不能直接复制集合点，已有报名后由场次变更', async () => {
+  const edit = await open('edit')
+  edit.setData({ title: '读书会', description: '交流阅读', venue: '文体中心', place: point })
+  await edit.submit()
+  const id = routed.split('=')[1]
+  assert.equal((await open('edit', { id })).data.venue, '文体中心')
+  await assert.rejects(create({ venue: point, place: point }), { code: 'INVALID' })
+  as(5) // 周舟在表单默认时段已发起示例活动
+  const board = await open('index')
+  board.search(evt({}, '文体中心'))
+  assert.deepEqual(board.data.rows.map((n) => n.id), [id])
+  await call('join', { id, version: 1 })
+  as(2)
+  const n = await detail(id)
+  await assert.rejects(call('update', { id, version: n.version, draft: { ...n, venue: '其他场地' } }), /已有报名/)
+})
+test('A1 临时求助响应后可见，取消响应后收回', async () => {
+  const id = await create({ kind: 'help', days: 1, place: point, images: [photo] })
+  as(3)
+  privateFree(await detail(id))
+  await call('join', { id, version: 1 })
+  assert.equal((await detail(id)).place, point)
+  await call('leave', { id, version: 2 })
+  privateFree(await detail(id))
 })
 test('广场搜索、组合筛选、清空、时间、排序、我的发布、收藏及下拉刷新', async () => {
   const p = await open('index')

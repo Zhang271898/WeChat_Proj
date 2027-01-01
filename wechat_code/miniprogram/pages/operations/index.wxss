@@ -1,0 +1,12 @@
+.preview {
+  border: 2rpx solid #bcd6ff;
+}
+.line .small {
+  padding: 14rpx 20rpx;
+}
+.line checkbox {
+  transform: scale(.88);
+}
+.heading {
+  font-size: 39rpx;
+}

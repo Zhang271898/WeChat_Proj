@@ -1,4 +1,4 @@
-// 合办候选与方案校验共用同一组条件。地点精确匹配，距离相同，不采集定位。
+// 常规合办按集合点匹配。灵活方案只在双方已选同一场馆时用共同窗口和场馆校验副本。
 const { fail } = require('./identity')
 const check = (ok, hint) => {
   if (!ok) fail('INVALID', null, { hint })
@@ -44,6 +44,9 @@ const terms = (n) =>
     n.minMinutes,
     n.requires,
     n.provides,
+    // 无圈内场地时保持旧版协议快照不变，避免旧存档的进行中合办失效。
+    ...(n.venue ? [n.venue] : []),
+    ...(n.requireQualification ? [true] : []),
   ])
 function tokens(value) {
   check(value == null || (typeof value === 'string' && value.length <= 120), '资源清单最多 120 字')
@@ -149,11 +152,11 @@ function reasons(list, plan, showGap = true) {
     ...r,
     gap: Math.max(0, r.minimum - [...people.values()].filter((e) => e.role === r.name).length),
   }))
-  const reasons = ['同一地点 · 共同可用时段重合 ' + overlapMinutes + ' 分钟']
+  const reasons = [(plan.flex ? '共同备选场馆' : '同一地点') + ' · 共同可用时段重合 ' + overlapMinutes + ' 分钟']
   if (showGap)
     reasons.push(
       (plan.planId ? '按方案最低人数计算，' : '按建议最低人数计算，') +
-        (gap ? '仍缺 ' + gap + ' 人' : '意向人数达标') +
+        (gap ? '原场报名仍缺 ' + gap + ' 人' : '原场报名合计已达标') +
         (filled ? '，可补齐 ' + filled + ' 个缺额' : '')
     )
   for (const r of roles) if (r.gap) reasons.push(r.name + ' 还缺 ' + r.gap + ' 人')

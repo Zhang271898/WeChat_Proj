@@ -1,0 +1,18 @@
+<view wx:if="{{ready}}" class="assistant-scope">
+  <text class="assistant-dot"></text>
+  <text class="grow assistant-name">{{scope.orgName}}　·　{{scope.userName}}</text>
+  <text class="assistant-mode">本地演示</text>
+</view>
+<view wx:if="{{ready && !scope.active}}" class="wrap">
+  <view class="card">
+    <view class="title">聚力智能助手</view>
+    <view class="pad">加入圈子后，你可以查询规则、搜索活动、编辑草稿，也可以体验模拟任务。</view>
+    <view class="demo-note pad">演示，未执行真实业务</view>
+    <view wx:if="{{scope.blocked}}" class="note pad">你的成员权限已暂停，恢复后可继续使用助手。</view>
+    <button wx:else class="primary pad" bindtap="go" data-page="join">申请加入或查看进度</button>
+  </view>
+</view>
+<view wx:if="{{!ready}}" class="empty">
+  {{errorText || '正在核对当前圈子和身份…'}}
+  <button wx:if="{{!busy}}" class="pad" bindtap="reload">重新核对</button>
+</view>

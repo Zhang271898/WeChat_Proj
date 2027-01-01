@@ -1,0 +1,115 @@
+<view class="wrap">
+  <view class="between gap">
+    <text class="heading grow break">{{creating?'创建圈子':item.name || '圈子运营'}}</text>
+    <text class="pill subtle">本地演示</text>
+  </view>
+  <block wx:if="{{creating}}">
+    <view class="card pad">
+      <view class="title">圈子信息</view>
+      <view class="label">圈子名称</view>
+      <input data-key="name" value="{{name}}" bindinput="input" maxlength="30" placeholder="例如 银杏书社"/>
+      <picker range="{{types}}" value="{{typeIndex}}" data-key="typeIndex" bindchange="input" disabled="{{busy}}">
+        <view class="line"><text>场景类型</text><text>{{types[typeIndex]}}　›</text></view>
+      </picker>
+      <view class="label">服务区域</view>
+      <input data-key="area" value="{{area}}" bindinput="input" maxlength="24" placeholder="公开区域，请勿填写具体集合点"/>
+    </view>
+    <view class="card">
+      <view class="title">初始规则预览</view>
+      <view class="pad">{{initial}}</view>
+      <view class="note pad">你将成为首位管理员和复核人。发起人负责核验。需回避时，可先增设另一位管理员。</view>
+      <view class="note pad">圈子在本机可搜索。新成员需人工审核或名单授权后本人确认，不使用通用邀请码。</view>
+    </view>
+    <button class="primary" bindtap="create" disabled="{{busy || !name || !area}}">创建演示圈子</button>
+  </block>
+  <block wx:elif="{{item && item.admin}}">
+    <view class="tabs">
+      <view wx:for="{{tabs}}" wx:for-item="label" wx:key="*this" data-i="{{index}}" bindtap="tab"
+        class="tab {{tab===index?'selected':''}}">{{label}}</view>
+    </view>
+    <block wx:if="{{tab===0}}">
+      <view class="card">
+        <view class="between"><text class="title">当前规则</text><text class="pill">V{{item.version}}</text></view>
+        <view class="note pad">{{item.summary}}</view>
+        <picker range="{{choices}}" value="{{templateIndex}}" data-key="templateIndex" bindchange="input" disabled="{{busy}}">
+          <view class="line"><text>选择模板</text><text>{{choices[templateIndex]}}　›</text></view>
+        </picker>
+      </view>
+      <view class="card">
+        <view class="title">额外核验人</view>
+        <view class="note">发起人仍可核验。可另选有效成员协助登记到场。</view>
+        <checkbox-group data-key="verifierIds" bindchange="input">
+          <label class="line" wx:for="{{item.members}}" wx:for-item="m" wx:key="userId">
+            <text class="grow">{{m.name}} · {{m.userId}}</text>
+            <checkbox value="{{m.userId}}" checked="{{m.verifier}}" disabled="{{busy}}" color="#215dd7"/>
+          </label>
+        </checkbox-group>
+      </view>
+      <view class="card">
+        <view class="title">优先复核人</view>
+        <view class="note">至少选一名管理员。涉及本人、原发起人或代发人时须回避。</view>
+        <checkbox-group data-key="reviewerIds" bindchange="input">
+          <block wx:for="{{item.members}}" wx:for-item="m" wx:key="userId">
+            <label class="line" wx:if="{{m.role==='admin'}}">
+              <text class="grow">{{m.name}} · {{m.userId}}</text>
+              <checkbox value="{{m.userId}}" checked="{{m.reviewer}}" disabled="{{busy}}" color="#215dd7"/>
+            </label>
+          </block>
+        </checkbox-group>
+      </view>
+      <button disabled="{{busy || !reviewerIds.length}}" bindtap="preview">预览新版规则</button>
+      <view class="card pad preview" wx:if="{{preview}}">
+        <view class="title">启用前核对</view>
+        <view class="pad">{{preview.summary}}</view>
+        <view class="pad break">核验人 · 发起人{{preview.verifiers?'、'+preview.verifiers:''}}</view>
+        <view class="break">优先复核人 · {{preview.reviewers}}</view>
+        <view class="note pad">预览有效至 {{preview.until}}。已发布活动沿用原规则。</view>
+        <button class="primary pad" disabled="{{busy}}" bindtap="activate">确认启用</button>
+      </view>
+    </block>
+    <block wx:elif="{{tab===1}}">
+      <view class="card">
+        <view class="title">名单授权</view>
+        <view class="note pad">填写对方“我的”页面中的账号编号。每次授权仅限该账号本人，七天内确认有效。</view>
+        <input class="pad" data-key="account" bindinput="input" value="{{account}}" maxlength="64" placeholder="演示账号编号，例如 u05"/>
+        <button class="primary pad" disabled="{{busy || !account}}" bindtap="authorize">授权入圈</button>
+      </view>
+      <view class="card">
+        <view class="title">待确认名单</view>
+        <view wx:if="{{!item.invites.length}}" class="empty">暂无待确认的授权</view>
+        <view class="line" wx:for="{{item.invites}}" wx:key="id" wx:for-item="inv">
+          <view class="grow">{{inv.userId}}<view class="note">{{inv.until}} 前有效</view></view>
+          <button class="small danger" data-id="{{inv.id}}" bindtap="revoke" disabled="{{busy}}">撤回</button>
+        </view>
+      </view>
+    </block>
+    <block wx:else>
+      <view class="card">
+        <view class="title">在任管理员</view>
+        <block wx:for="{{item.members}}" wx:for-item="m" wx:key="userId">
+          <view class="line" wx:if="{{m.role==='admin'}}">{{m.name}} · {{m.userId}}</view>
+        </block>
+      </view>
+      <view class="card">
+        <view class="title">增设或交接</view>
+        <view class="note pad">增设后你保留管理员权限。交接后你将转为普通成员，你发出的未确认名单授权将撤回。</view>
+        <view class="empty" wx:if="{{!item.candidates.length}}">暂无可接任的正式成员</view>
+        <view class="line" wx:for="{{item.candidates}}" wx:key="userId" wx:for-item="m">
+          <view class="grow break">{{m.name}} · {{m.userId}}</view>
+          <button class="small" data-user="{{m.userId}}" data-action="appoint" bindtap="changeAdmin" disabled="{{busy}}">增设</button>
+          <button class="small danger" data-user="{{m.userId}}" data-action="handover" bindtap="changeAdmin" disabled="{{busy}}">交接</button>
+        </view>
+      </view>
+    </block>
+  </block>
+  <view class="card pad" wx:elif="{{item}}">
+    <view class="title">名单入圈</view>
+    <block wx:if="{{item.invite}}">
+      <view class="note pad">你已获本圈管理员授权，请于 {{item.invite.until}} 前确认。加入后成为普通成员。</view>
+      <button class="primary pad" bindtap="accept" disabled="{{busy}}">确认加入</button>
+    </block>
+    <view class="pad" wx:elif="{{item.active}}">你是本圈正式成员，请返回圈子详情查看服务。</view>
+    <view class="note pad" wx:else>当前账号没有有效的名单授权，可返回圈子详情申请加入。</view>
+  </view>
+  <view class="empty" wx:else>{{busy?'正在核对身份':'暂时无法访问，请下拉刷新'}}</view>
+</view>

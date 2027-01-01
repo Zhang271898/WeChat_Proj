@@ -1,6 +1,7 @@
 const { request, task, date } = require('../../services/api')
 
 const { schedule, stop } = require('../notice/common')
+const { openService } = require('../identity/navigation')
 function fmt(n) {
   return {
     ...n,
@@ -10,6 +11,7 @@ function fmt(n) {
 }
 
 Page({
+  openService,
   data: {
     ready: false,
     mine: [],
@@ -22,6 +24,7 @@ Page({
   },
   onLoad(query) {
     this.orgId = query.orgId || getApp().globalData.orgId
+    this.setData({ supportLink: '../support/index?orgId=' + encodeURIComponent(this.orgId) })
     this.auto = query.noticeId || ''
   },
   onHide: stop,
@@ -57,6 +60,7 @@ Page({
     this.setData({
       ready: true,
       allowed: res.allowed,
+      orderHint: res.orderHint,
       base: null,
       candidates: [],
       picked: 0,
@@ -91,6 +95,7 @@ Page({
     schedule(this, this.times.concat(res.candidates.map((n) => n.deadline)))
     this.setData({
       base: fmt(res.notice),
+      flexLink: '../flex/index?orgId=' + encodeURIComponent(this.orgId) + '&id=' + encodeURIComponent(base.id),
       candidates: res.candidates.map((c) => ({
         ...c,
         picked: false,

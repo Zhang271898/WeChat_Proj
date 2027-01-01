@@ -15,15 +15,21 @@ Page({
     if (query.orgId) getApp().globalData.orgId = decodeURIComponent(query.orgId)
   },
   onShow() {
-    task(this, () => this.load())
+    return task(this, () => this.load())
   },
   onPullDownRefresh() {
     this.onShow()
   },
   async load() {
     const { org, membership: m } = await request('org.detail')
+    let pendingReports = 0
+    if (demo && m && m.status === 'active' && m.role === 'admin') {
+      const reports = await request('report.list', {}, { orgId: org.orgId })
+      pendingReports = reports.items.filter((r) => r.status === 'pending').length
+    }
     this.setData({
       org,
+      pendingReports,
       m: m || null,
       status: m ? states[m.status] : '未加入',
       type: types[org.type],

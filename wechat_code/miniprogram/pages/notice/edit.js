@@ -1,6 +1,7 @@
 const { task, key } = require('../../services/api')
 const { call, categories, preview } = require('./common')
 const files = require('../../services/noticeImages')
+const draftEditor = require('./assistantDraft')
 const pad = (n) => ('0' + n).slice(-2)
 function parts(value) {
   const t = new Date(value)
@@ -26,12 +27,14 @@ Page({
     grant: 0,
     title: '',
     description: '',
+    venue: '',
     place: '',
     reward: '',
     minimum: '2',
     capacity: '6',
     images: [],
     roles: [],
+    requireQualification: false,
     waitlist: true,
     merge: false,
     venueLimit: '',
@@ -46,13 +49,25 @@ Page({
     ready: false,
   },
   onLoad(query) {
+    if (query.assistant !== undefined || query.draftId !== undefined) {
+      this.assistant = draftEditor.bind(query)
+      wx.setNavigationBarTitle({ title: '编辑助手草稿' })
+      return this.reload()
+    }
     this.orgId = query.orgId || getApp().globalData.orgId
     this.id = query.id || ''
     this.ext = {}
     if (this.id) wx.setNavigationBarTitle({ title: '编辑需求' })
     return this.reload()
   },
+  onShow() {
+    if (this.assistant) draftEditor.valid(this)
+  },
+  onUnload() {
+    this.unloaded = true
+  },
   reload() {
+    if (this.assistant) return draftEditor.load(this)
     return task(this, async () => {
       const res = await call('form', this.id ? { id: this.id } : {}, this.orgId)
       const { item: n, areas, orgName, allowMerge } = res
@@ -69,6 +84,7 @@ Page({
             area: areas.indexOf(n.area),
             title: n.title,
             description: n.description,
+            venue: n.venue || '',
             place: n.place,
             reward: n.reward,
             roles: n.roles.map(({ name, minimum, skill }) => ({ name, minimum, skill })),
@@ -76,12 +92,16 @@ Page({
             capacity: n.capacity || 6,
             images: n.images,
             waitlist: n.waitlist,
+            requireQualification: !!n.requireQualification,
             merge: n.merge,
             venueLimit: n.venueLimit || '',
             minMinutes: n.minMinutes || '1',
             requires: n.requires || '',
             provides: n.provides || '',
             publicSummary: n.publicSummary,
+            groupOnly: n.groupOnly,
+            kindLocked: n.kindLocked,
+            linked: n.groupOnly || n.fromHelp,
             duration: n.days - 1,
             locked: n.entries.length > 0,
             times: n.start ? [n.deadline, n.start, n.end].map(parts) : times,
@@ -107,15 +127,30 @@ Page({
     if (key === 'roles' || key === 'times') {
       const rows = this.data[key].slice()
       rows[i] = { ...rows[i], [field]: value }
+      if (this.assistant && key === 'times' && field === 'date')
+        rows[i].dateLabel = draftEditor.dateLabel(value)
       this.setData({ [key]: rows })
     } else this.setData({ [key]: value })
   },
   pick(e) {
+    if (e.currentTarget.dataset.key === 'grant') {
+      if (this.assistant) return
+      const grant = Number(e.detail.value)
+      const g = this.grants[grant - 1]
+      const { title, category, kind, scoped } = this.data
+      if (!scoped) this.personal = { title, category, kind }
+      const fields = g && g.kind
+        ? { title: g.title, kind: g.kind === 'help' ? 1 : 0,
+            category: this.choseCategory ? category : g.kind === 'help' ? 3 : 0 }
+        : this.personal
+      this.setData({ ...fields, grant, scoped: !!(g && g.kind) })
+      return
+    }
     if (e.currentTarget.dataset.key === 'category') this.choseCategory = true
     this.setData({ [e.currentTarget.dataset.key]: Number(e.detail.value) })
   },
   kind(e) {
-    if (this.data.locked) return
+    if (this.assistant || this.data.locked || this.data.linked || this.data.scoped || this.data.kindLocked) return
     wx.hideKeyboard()
     const kind = Number(e.currentTarget.dataset.i)
     this.setData({
@@ -126,15 +161,15 @@ Page({
   addRole() {
     const { roles, locked } = this.data
     if (!locked && roles.length < 5)
-      this.setData({ roles: roles.concat({ name: '', minimum: '1', skill: '' }) })
+      this.setData({ roles: roles.concat({ name: '', minimum: this.assistant ? '' : '1', skill: '' }) })
   },
   removeRole(e) {
-    if (!this.data.locked)
-      this.setData({
-        roles: this.data.roles.filter((_, i) => i !== Number(e.currentTarget.dataset.i)),
-      })
+    if (this.data.locked) return
+    const roles = this.data.roles.filter((_, i) => i !== Number(e.currentTarget.dataset.i))
+    this.setData({ roles, requireQualification: !!roles.length && this.data.requireQualification })
   },
   addImage() {
+    if (this.assistant) return
     return task(this, async () => {
       if (this.data.images.length >= 3) return
       const { path, ext } = await files.choose()
@@ -150,6 +185,7 @@ Page({
   },
   submit() {
     if (!this.data.ready || this.saved) return
+    if (this.assistant) return draftEditor.save(this)
     return task(this, async () => {
       wx.hideKeyboard()
       const d = this.data
@@ -170,11 +206,13 @@ Page({
           area: d.areas[d.area],
           title: d.title,
           description: d.description,
+          venue: d.venue,
           place: d.place,
           reward: d.reward,
           minimum: Number(d.minimum),
           capacity: Number(d.capacity),
           waitlist: d.waitlist,
+          requireQualification: !!(!d.kind && d.roles.length && d.requireQualification),
           merge: !d.kind && d.merge && d.allowMerge,
           venueLimit: Number(d.venueLimit),
           minMinutes: Number(d.minMinutes),

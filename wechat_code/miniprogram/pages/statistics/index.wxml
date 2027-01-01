@@ -1,0 +1,82 @@
+<view class="wrap">
+  <block wx:if="{{stats}}">
+    <view class="between">
+      <text class="heading">{{stats.orgName}}</text>
+      <text class="pill subtle">本地演示数据</text>
+    </view>
+    <view class="note intro">仅汇总本机记录。预置圈子的演示数据不能作为真实试点结果。</view>
+    <view class="card">
+      <view class="between">
+        <picker range="{{options}}" value="{{category}}" data-key="category" bindchange="filter" disabled="{{busy}}">
+          <view class="select">{{options[category]}} ﹀</view>
+        </picker>
+        <button class="small" bindtap="resetFilters" disabled="{{busy}}">重置筛选</button>
+      </view>
+      <view class="row gap pad">
+        <picker class="grow" mode="date" start="1970-01-02" value="{{start || end || today}}" end="{{end || today}}" data-key="start" bindchange="filter" disabled="{{busy}}">
+          <view class="date">{{start || '开始日期'}}</view>
+        </picker>
+        <text class="note">至</text>
+        <picker class="grow" mode="date" start="{{start || '1970-01-02'}}" value="{{end || today}}" end="{{today}}" data-key="end" bindchange="filter" disabled="{{busy}}">
+          <view class="date">{{end || '结束日期'}}</view>
+        </picker>
+      </view>
+    </view>
+    <view class="card">
+      <view class="title">合办进展</view>
+      <view class="note">按建议创建日期筛选，跟踪同一批建议至当前。</view>
+      <block wx:if="{{stats.suggestions}}">
+        <view class="row gap stage" wx:for="{{stages}}" wx:key="label">
+          <text>{{item.label}}</text>
+          <view class="track grow"><view class="bar" style="width:{{item.percent}}%"></view></view>
+          <text class="count">{{item.value}}</text>
+        </view>
+        <view class="between attendance">
+          <text>最终到场</text>
+          <text>{{stats.present === null ? '暂无数据' : stats.present + ' 人次'}}</text>
+        </view>
+        <view class="note">全体同意指所有负责人同意合办意向。已结案且有成员到场的新场计入实际开展。到场按场内人数去重，复核中暂不计入。</view>
+        <view class="label" wx:if="{{reasons.length}}">未启用原因</view>
+        <view class="between reason" wx:for="{{reasons}}" wx:key="label">
+          <text>{{item.label}}</text><text>{{item.value}}</text>
+        </view>
+      </block>
+      <view wx:else class="empty">暂无数据</view>
+    </view>
+    <view class="card">
+      <view class="between">
+        <text class="title">补位成功率</text>
+        <text class="metric">{{stats.vacancies ? stats.fillRate + '%' : '暂无数据'}}</text>
+      </view>
+      <view wx:if="{{stats.vacancies}}" class="pad">{{stats.vacancies}} 个空缺中已补 {{stats.filled}} 个</view>
+      <view class="note pad">按开场前正式名额释放日期筛选。同一空缺多次邀请只计一次，接受补位或重新报满该名额才算成功。</view>
+    </view>
+    <view class="card">
+      <view class="between">
+        <text class="title">平均协调耗时</text>
+        <text class="metric">{{stats.observations ? stats.averageMinutes + ' 分钟' : '暂无数据'}}</text>
+      </view>
+      <view wx:if="{{stats.observations}}" class="pad">共 {{stats.observations}} 次观察，合计 {{stats.totalMinutes}} 分钟</view>
+      <view class="note pad">按观察日期筛选，仅统计手动记录的实际耗时。</view>
+      <view class="title form">试点记录 · 演示</view>
+      <view class="note">每次协调记一条。请填写实际沟通、核对安排的用时，排除等待回复的时间。</view>
+      <view class="line">
+        <text>观察日期</text>
+        <picker mode="date" start="1970-01-02" value="{{observed}}" end="{{today}}" data-key="observed" bindchange="edit" disabled="{{busy}}">
+          <view class="select">{{observed}} ﹀</view>
+        </picker>
+      </view>
+      <view class="line">
+        <text>观察类别</text>
+        <picker range="{{sampleOptions}}" value="{{sampleCategory}}" data-key="sampleCategory" bindchange="edit" disabled="{{busy}}">
+          <view class="select">{{sampleOptions[sampleCategory]}} ﹀</view>
+        </picker>
+      </view>
+      <view class="label">本次协调耗时（分钟）</view>
+      <input type="number" maxlength="4" value="{{minutes}}" placeholder="1 至 1440，填写整数" data-key="minutes" bindinput="edit" disabled="{{busy}}"/>
+      <button class="primary pad" bindtap="submit" disabled="{{busy || !minutes || !sampleCategory}}">保存演示记录</button>
+    </view>
+  </block>
+  <view wx:elif="{{busy}}" class="loading">正在读取汇总</view>
+  <view wx:else class="empty">仅本圈有效管理员可查看本地演示数据</view>
+</view>

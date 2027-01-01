@@ -1,0 +1,99 @@
+<view class="wrap">
+  <block wx:if="{{detail}}">
+    <view class="between">
+      <text class="heading">缺员预测</text>
+      <text class="pill subtle">本地演示</text>
+    </view>
+    <view class="card pad">
+      <view class="title break">{{detail.title}}</view>
+      <view class="note">{{detail.category}} · {{detail.when}} 开场</view>
+      <view class="panel pad">开场前 {{detail.leadMinutes}} 分钟 · {{detail.checkpoint}}</view>
+      <view class="note pad">{{detail.status}}</view>
+      <view class="result pad" wx:if="{{detail.summary}}">{{detail.summary}}</view>
+    </view>
+    <view class="card" wx:for="{{cards}}" wx:key="label">
+      <view class="between">
+        <text class="title">{{item.label}}</text>
+        <text class="{{item.risk?'pill subtle':'tag'}}">{{item.risk?'有缺口':item.actual?'已满足':'预计满足'}}</text>
+      </view>
+      <view class="row gap pad">
+        <view class="grow">
+          <view class="note">{{item.actual?'实际到场':'已确认'}} / 最低人数</view>
+          <view class="metric">{{item.actual?item.present:item.confirmed}} / {{item.minimum}}</view>
+        </view>
+        <view class="grow">
+          <view class="note">{{item.actual?'实际缺口':'确认缺口'}}</view>
+          <view class="metric">{{item.gap}} 人</view>
+        </view>
+      </view>
+      <block wx:if="{{!item.actual}}">
+        <block wx:if="{{item.samples}}">
+          <view class="panel pad">预计到场约 {{item.expected}} 人 · {{item.short?'可能低于最低人数':'预计达到最低人数'}}</view>
+          <view class="note pad">同类 {{item.events}} 场，{{item.samples}} 条记录，加权到场率 {{item.rate}}%</view>
+        </block>
+        <view wx:else class="note pad">历史样本不足，暂按已确认人数判断。</view>
+      </block>
+      <view class="label" wx:if="{{item.roles.length}}">岗位缺口 · {{item.roleGap}} 人</view>
+      <view class="line" wx:for="{{item.roles}}" wx:for-item="role" wx:key="index">
+        <text class="grow break">{{role.name}}</text>
+        <text>{{role.count}} / {{role.minimum}}</text>
+        <text class="{{role.gap?'pill subtle':'tag'}}">{{role.gap?'缺 '+role.gap+' 人':'已满足'}}</text>
+      </view>
+    </view>
+    <view class="note">按本圈同类近一年已结案的成员记录估算，至少需要 3 场、3 人和 6 条有效记录，权重每 90 天减半。岗位按已确认人数判断。预测不影响报名和候补顺序。</view>
+  </block>
+  <block wx:elif="{{stats}}">
+    <view class="between">
+      <text class="heading">预测复验</text>
+      <text class="pill subtle">本地演示</text>
+    </view>
+    <view class="note intro">{{stats.orgName}} · 按开场日期汇总，仅用于本机演示。</view>
+    <view class="card">
+      <view class="between">
+        <picker range="{{options}}" value="{{category}}" data-key="category" bindchange="filter" disabled="{{busy}}">
+          <view class="blue">{{options[category]}} ﹀</view>
+        </picker>
+        <button class="small" bindtap="resetFilters" disabled="{{busy}}">重置筛选</button>
+      </view>
+      <view class="row gap pad">
+        <picker class="grow" mode="date" start="1970-01-02" end="{{end || '2100-12-31'}}" value="{{start || end || today}}" data-key="start" bindchange="filter" disabled="{{busy}}">
+          <view class="date">{{start || '开始日期'}}</view>
+        </picker>
+        <text class="note">至</text>
+        <picker class="grow" mode="date" start="{{start || '1970-01-02'}}" end="2100-12-31" value="{{end || start || today}}" data-key="end" bindchange="filter" disabled="{{busy}}">
+          <view class="date">{{end || '结束日期'}}</view>
+        </picker>
+      </view>
+    </view>
+    <view class="card">
+      <view class="between"><text class="title">样本进度</text><text class="note">共 {{stats.total}} 场</text></view>
+      <view class="row gap pad">
+        <view class="grow"><view class="note">已冻结</view><view class="metric">{{stats.tracked}} 场</view></view>
+        <view class="grow"><view class="note">已复验</view><view class="metric">{{stats.evaluated}} 场</view></view>
+      </view>
+      <view class="note pad">待记录 {{stats.waiting}} · 错过时点 {{stats.missed}} · 取消或转场中 {{stats.excluded}}</view>
+      <view class="note">已冻结场次中，待结案 {{stats.tracked-stats.evaluated-stats.pending-stats.incomplete}} · 复核中 {{stats.pending}} · 记录不全 {{stats.incomplete}}</view>
+    </view>
+    <view class="card">
+      <view class="title">开场前 {{stats.leadMinutes}} 分钟预测效果</view>
+      <view class="note pad">综合缺员指人数或必要岗位任一不足。人数样本中，历史数据不足的场次按当时已确认人数判断。岗位只统计有岗位要求的场次。</view>
+      <view wx:if="{{!stats.evaluated}}" class="empty">暂无数据，结案后可复验。</view>
+      <block wx:else>
+        <view wx:for="{{metrics}}" wx:key="label" class="section">
+          <view class="between gap"><text class="grow">{{item.label}}</text><text class="note">{{item.samples}} 场</text></view>
+          <block wx:if="{{item.samples}}">
+            <view class="note">预测缺员 {{item.alerts}} 场，实际缺员 {{item.shortages}} 场</view>
+            <view class="row gap pad">
+              <view class="grow"><view class="note">误报率 · {{item.falsePositives}} 场误报</view><view class="metric">{{item.fp}}</view></view>
+              <view class="grow"><view class="note">漏报率 · {{item.falseNegatives}} 场漏报</view><view class="metric">{{item.fn}}</view></view>
+            </view>
+          </block>
+          <view class="note" wx:else>暂无数据</view>
+        </view>
+      </block>
+    </view>
+    <view class="note">误报率按实际不缺员的场次计算，漏报率按实际缺员的场次计算。没有可用分母时显示“暂无数据”。申诉期间暂不计入，处理后按复核结果重新计算。</view>
+  </block>
+  <view class="loading" wx:elif="{{busy}}">正在核对数据</view>
+  <view class="empty" wx:else>暂时无法访问。请核对当前圈子和身份后下拉刷新。</view>
+</view>

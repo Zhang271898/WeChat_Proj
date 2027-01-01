@@ -2,8 +2,13 @@ const { request, task, date } = require('../../services/api')
 const { split, stamp, span, confirm } = require('../event/common')
 const { schedule, stop } = require('../notice/common')
 const { openService } = require('../identity/navigation')
+const { reasons } = require('../../services/domain/feedback')
+const reasonCodes = Object.keys(reasons)
 Page({
-  data: { m: null, busy: false, labels: ['开始时间', '结束时间'], times: [] },
+  data: {
+    m: null, busy: false, labels: ['开始时间', '结束时间'], times: [],
+    reasons: Object.values(reasons), reasonIndex: 0, place: '',
+  },
   onLoad(query) {
     this.mid = query.id
     this.orgId = query.orgId || getApp().globalData.orgId
@@ -28,10 +33,14 @@ Page({
     try {
       m = await this.call('detail')
     } catch (e) {
-      this.setData({ m: null })
+      this.setData({ m: null, reasonIndex: 0, place: '' })
+      this.drafting = false
       throw e
     }
     const patch = {
+      reasonIndex: 0,
+      reasonLabel: m.myReason ? reasons[m.myReason] : '',
+      place: m.canConfirm && this.drafting ? this.data.place : '',
       m: {
         ...m,
         when: span(m),
@@ -85,11 +94,18 @@ Page({
       wx.showToast({ title: this.data.m.stateLabel, icon: 'none' })
     })
   },
+  pickReason(e) {
+    this.setData({ reasonIndex: Number(e.detail.value) })
+  },
+  response(decision) {
+    const reason = reasonCodes[this.data.reasonIndex]
+    return decision === 'reject' && reason ? { decision, reason } : { decision }
+  },
   reply(e) {
     const decision = e.currentTarget.dataset.decision
     return this.send(
       'reply',
-      { decision },
+      this.response(decision),
       decision === 'reject' ? '拒绝合办？' : '',
       '这条建议将关闭，原场不变。'
     )
@@ -100,6 +116,7 @@ Page({
       'confirm',
       {
         title: d.title,
+        ...(d.m.flex ? { place: d.place } : {}),
         hostId: d.hostId,
         minimum: Number(d.minimum),
         capacity: Number(d.capacity),
@@ -115,7 +132,7 @@ Page({
     const decision = e.currentTarget.dataset.decision
     return this.send(
       'review',
-      { decision, planId: this.data.m.config.planId },
+      { ...this.response(decision), planId: this.data.m.config.planId },
       decision === 'agree' ? '确认这版方案？' : '拒绝方案？',
       decision === 'agree'
         ? '请核对时间、地点、人数、资源、主办人和规则。所有发起人确认后才会征集成员意愿。'

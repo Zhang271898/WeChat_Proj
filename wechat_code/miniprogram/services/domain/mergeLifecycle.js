@@ -1,6 +1,8 @@
 const { internal } = require('./identity')
 const { check, member, terms, formal } = require('./mergeMatch')
-const { conflict } = require('./events')
+const { conflict, openVacancy } = require('./events')
+const positions = require('./positions')
+const { blocked } = require('./feedback')
 const DAY = 86400000
 const negotiating = (m) => ['pending', 'agreed', 'review', 'transferring'].includes(m.state)
 const sources = (s, m) =>
@@ -24,7 +26,7 @@ function signal(services, m, recipients, text, eventId) {
     const mine = m.sources.find((x) => x.ownerId === recipientId)
     const title = m.config
       ? m.config.title
-      : m.recommendation && mine
+      : (m.recommendation || m.flex) && mine
         ? mine.title
         : m.sources[0].title + '等活动'
     services.notify({
@@ -59,9 +61,11 @@ function valid(s, m, src) {
     current.allowMerge &&
     current.ruleVersion === m.ruleVersion &&
     src.length === m.sources.length &&
+    !blocked(s, src) &&
     src.every(
       (n, i) =>
         m.sources[i].terms === terms(n) &&
+        (!m.flex || (n.flex && n.flex.enabled && n.flex.version === m.sources[i].flexVersion)) &&
         n.merge &&
         n.state === 'open' &&
         !n.closedAt &&
@@ -116,7 +120,9 @@ function tally(s, m, src) {
       )
     )
       hint = '主办人有其他时间冲突，请先调整日程'
-    else if (yes.some((e) => !member(s, m.orgId, e.userId) || conflict(s, cfg, e.userId, e.source)))
+    else if (yes.some((e) => !member(s, m.orgId, e.userId) ||
+      !positions.available(s, { ...cfg, orgId: m.orgId }, e.userId) ||
+      conflict(s, cfg, e.userId, e.source)))
       hint = '有成员资格或日程发生变化，请重新核对转场意愿'
   }
   return {
@@ -174,7 +180,9 @@ function reserve(ctx, m, src) {
     description: '由 ' + src.length + ' 场活动合办，按个人报名保留来源。',
     category: m.category,
     area: m.area,
+    venue: m.venue || '',
     place: m.place,
+    ...(m.flex ? { priorPlaces: m.priorPlaces.slice() } : {}),
     images: [],
     reward: '',
     publicSummary: false,
@@ -188,6 +196,7 @@ function reserve(ctx, m, src) {
     days: 1,
     waitlist: true,
     roles: cfg.roles,
+    requireQualification: src.some((x) => x.requireQualification),
     merge: false,
     ruleVersion: cfg.ruleVersion,
     version: 1,
@@ -230,6 +239,7 @@ function settle(s, m, src, n, confirmed, validPlan, services, now) {
     let leftForNew = 0
     for (const h of m.holds.filter((h) => h.noticeId === x.id)) {
       if (moved.has(h.entry.userId)) {
+        openVacancy(s, x, now)
         leftForNew++
         continue
       }
@@ -292,7 +302,9 @@ function advance(s, ctx) {
           src.filter((x) => x.ownerId === n.ownerId).map((x) => x.id)
         )
       const available = ok
-        ? n.entries.filter((e) => member(s, m.orgId, e.userId) && !conflict(s, n, e.userId))
+        ? n.entries.filter((e) => member(s, m.orgId, e.userId) && !conflict(s, n, e.userId) &&
+            positions.available(s, n, e.userId) &&
+            (!e.confirmedAt || positions.qualified(n, e.userId, e.role)))
         : []
       const confirmed = available.filter((e) => e.confirmedAt)
       if (

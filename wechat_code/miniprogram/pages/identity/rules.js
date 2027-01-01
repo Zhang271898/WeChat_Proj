@@ -1,8 +1,10 @@
-const { request, task, date } = require('../../services/api')
+const { request, task, date, demo } = require('../../services/api')
+const { openService } = require('./navigation')
 Page({
+  openService,
   data: { admin: false, version: 0, draft: null, preview: null, restore: '' },
   onShow() {
-    task(this, () => this.load())
+    return task(this, () => this.load())
   },
   onPullDownRefresh() {
     this.onShow()
@@ -14,6 +16,8 @@ Page({
     this.setData({
       admin: m && m.role === 'admin' && m.status === 'active',
       version: activeVersion,
+      adminsLink: demo ? '../operations/index?orgId=' + encodeURIComponent(getApp().globalData.orgId) : '',
+      verifierCount: (r.verifierIds || []).length,
       preview: null,
       effective: date(r.effectiveAt),
       draft: { name, inviteMinutes, allowMerge, checkinMode, reviewerIds, confirmRelease },

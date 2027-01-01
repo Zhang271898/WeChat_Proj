@@ -1,31 +1,41 @@
 <view class="wrap footerSpace" wx:if="{{ready}}">
   <view class="between"><text class="title">{{orgName}}</text>
-    <picker wx:if="{{!editing && agents.length>1}}" range="{{agents}}" value="{{grant}}" bindchange="pick" data-key="grant"><view class="pill">{{agents[grant]}} ﹀</view></picker>
+    <text wx:if="{{assistantMode}}" class="pill">{{kinds[kind]}}草稿</text>
+    <picker wx:elif="{{!editing && agents.length>1}}" range="{{agents}}" value="{{grant}}" bindchange="pick" data-key="grant"><view class="pill">{{agents[grant]}} ﹀</view></picker>
     <text wx:elif="{{!editing}}" class="note">本人发布</text>
   </view>
-  <view class="tabs">
+  <view class="draft-tip" wx:if="{{assistantMode}}">仅保存到本机助手，不会发布或通知他人。未填项可返回预览后继续补充。</view>
+  <view class="note tip" wx:elif="{{linked}}">{{groupOnly?'群内复办，仅活动群成员可报名。':'由求助转成的活动，仅本圈成员可报名。'}}本场不参与合办。</view>
+  <view class="note tip" wx:elif="{{scoped}}">{{kinds[kind]}} · 仅获授权代发一次，标题和类型由委托人指定。</view>
+  <view class="note tip" wx:elif="{{kindLocked}}">本场有移除记录，需保留活动类型以便独立复核。</view>
+  <view wx:else class="tabs">
     <view wx:for="{{kinds}}" wx:key="*this" data-i="{{index}}" catchtap="kind" class="tab {{kind===index?'selected':''}}">{{item}}</view>
   </view>
   <view wx:if="{{locked}}" class="note tip">已有成员报名，时间、地点、岗位和名额已锁定。</view>
-  <view wx:if="{{grant}}" class="note tip">发布后由委托人管理需求和报名名单。</view>
+  <view wx:if="{{grant}}" class="note tip">委托人负责管理。代发后你也需要报名或响应才能查看集合点。</view>
   <view class="card">
-    <input class="subject" placeholder="{{kind?'你需要什么帮助？':'给活动起个标题'}}" maxlength="40" value="{{title}}" bindinput="input" data-key="title"/>
+    <input class="subject" disabled="{{scoped}}" placeholder="{{kind?'你需要什么帮助？':'给活动起个标题'}}" maxlength="40" value="{{title}}" bindinput="input" data-key="title"/>
     <textarea placeholder="说明要做什么、需要谁参与（必填）" maxlength="600" value="{{description}}" bindinput="input" data-key="description" cursor-spacing="40"/>
-    <view class="row gap pad">
+    <view class="row gap pad" wx:if="{{!assistantMode}}">
       <view wx:for="{{images}}" wx:key="*this"><image src="{{item}}" class="pic" mode="aspectFill" catchtap="preview" data-i="{{index}}"/><view class="remove" catchtap="removeImage" data-i="{{index}}">移除</view></view>
       <button class="add" wx:if="{{images.length<3}}" disabled="{{busy}}" bindtap="addImage">＋ 图片<view class="time">{{images.length}}/3</view></button>
     </view>
-    <picker range="{{categories}}" value="{{category}}" bindchange="pick" data-key="category"><view class="line"><text>分类</text><text>{{categories[category]}}　›</text></view></picker>
-    <picker range="{{areas}}" value="{{area}}" disabled="{{locked}}" bindchange="pick" data-key="area"><view class="line"><text>区域</text><text>{{areas[area]}}　›</text></view></picker>
-    <input class="pad" placeholder="{{kind?'具体地点（选填）':'具体集合地点（必填）'}}" maxlength="60" value="{{place}}" bindinput="input" data-key="place" disabled="{{locked}}"/>
+    <picker range="{{categories}}" value="{{category<0?0:category}}" bindchange="pick" data-key="category"><view class="line"><text>分类</text><text>{{category<0?'请选择':categories[category]}}　›</text></view></picker>
+    <picker range="{{areas}}" value="{{area<0?0:area}}" disabled="{{locked}}" bindchange="pick" data-key="area"><view class="line"><text>区域</text><text>{{area<0?'请选择':areas[area]}}　›</text></view></picker>
+    <view class="label">圈内场地（选填）</view>
+    <input placeholder="例如 文体中心，仅圈内成员可见" maxlength="40" value="{{venue}}" bindinput="input" data-key="venue" disabled="{{locked}}"/>
+    <view class="label">具体集合点（{{kind?'选填':'必填'}}）</view>
+    <input placeholder="例如 北门入口右侧" maxlength="60" value="{{place}}" bindinput="input" data-key="place" disabled="{{locked}}"/>
+    <view class="note pad">{{assistantMode?'集合点':'集合点和图片'}}仅发起人及{{kind?'当前响应者':'正式报名者'}}可见。请勿在标题、正文或圈内场地填写门牌、房间号等细节。</view>
   </view>
   <block wx:if="{{!kind}}">
     <view class="card">
-      <view class="title">时间安排</view>
+      <view class="title">{{assistantMode?'时间安排 · 北京时间':'时间安排'}}</view>
+      <view class="note" wx:if="{{assistantMode}}">请核对建议日期。每项需选齐日期和时间才会保存。</view>
       <view class="line" wx:for="{{times}}" wx:key="index">
         <text class="grow">{{labels[index]}}</text>
-        <picker mode="date" value="{{item.date}}" start="{{today}}" disabled="{{locked}}" data-i="{{index}}" data-key="times" data-field="date" bindchange="input"><view class="timepick">{{item.date}}</view></picker>
-        <picker mode="time" value="{{item.time}}" disabled="{{locked}}" data-i="{{index}}" data-key="times" data-field="time" bindchange="input"><view class="timepick">{{item.time}}</view></picker>
+        <picker mode="date" value="{{item.date}}" start="{{today}}" disabled="{{locked}}" data-i="{{index}}" data-key="times" data-field="date" bindchange="input"><view class="timepick">{{item.dateLabel || item.date}}</view></picker>
+        <picker mode="time" value="{{item.time}}" disabled="{{locked}}" data-i="{{index}}" data-key="times" data-field="time" bindchange="input"><view class="timepick">{{item.time || '选择时间'}}</view></picker>
       </view>
     </view>
     <view class="card">
@@ -39,18 +49,20 @@
         <input placeholder="技能要求（选填）" value="{{item.skill}}" data-key="roles" data-field="skill" data-i="{{index}}" bindinput="input" disabled="{{locked}}" maxlength="60"/>
       </view>
       <button wx:if="{{!locked && roles.length<5}}" class="small pad" bindtap="addRole">＋ 添加岗位</button>
+      <view wx:if="{{roles.length}}" class="line">报名前本人确认岗位技能<switch color="#215dd7" disabled="{{locked}}" checked="{{requireQualification}}" data-key="requireQualification" bindchange="input"/></view>
+      <view class="note" wx:if="{{locked}}">如需调整岗位，请从活动详情进入岗位管理，受影响的成员可重新确认或无责退出。</view>
       <view class="line">允许候补登记<switch color="#215dd7" disabled="{{locked}}" checked="{{waitlist}}" data-key="waitlist" bindchange="input"/></view>
     </view>
   </block>
   <view wx:else class="card">
-    <picker range="{{durations}}" value="{{duration}}" disabled="{{locked}}" bindchange="pick" data-key="duration"><view class="line"><text>求助展示时间</text><text>{{durations[duration]}}　›</text></view></picker>
+    <picker range="{{durations}}" value="{{duration<0?0:duration}}" disabled="{{locked}}" bindchange="pick" data-key="duration"><view class="line"><text>求助展示时间</text><text>{{duration<0?'请选择':durations[duration]}}　›</text></view></picker>
     <view class="note">从首次发布起算，具体时间由双方商量。</view>
   </view>
   <view class="card">
-    <view class="title">发布设置</view>
-    <block wx:if="{{!kind}}">
-      <view class="line">允许合办建议<switch color="#215dd7" checked="{{merge && allowMerge}}" disabled="{{!allowMerge}}" bindchange="input" data-key="merge"/></view>
-      <view class="note" wx:if="{{!allowMerge}}">{{merged?'合办产生的新场次不能再次合办。':'当前活动适用的规则暂未开放合办建议。'}}</view>
+    <view class="title">{{assistantMode?'草稿设置':'发布设置'}}</view>
+    <block wx:if="{{!kind && !linked}}">
+      <view class="line">允许合办建议<switch color="#215dd7" checked="{{merge && (allowMerge || assistantMode)}}" disabled="{{!allowMerge && !(assistantMode && merge)}}" bindchange="input" data-key="merge"/></view>
+      <view class="note" wx:if="{{!allowMerge}}">{{merged?'合办产生的新场次不能再次合办。':assistantMode && merge?'本圈暂未开放合办建议。你可以关闭草稿中的合办选项，或返回助手核对规则。':'当前活动适用的规则暂未开放合办建议。'}}</view>
       <block wx:elif="{{merge}}">
         <view class="note">发布后自动匹配同圈相似活动，报名变化时也会检查能否合办 3 至 5 场。各方收到站内建议并同意后，再拟定方案。</view>
         <view class="line">最短时长（分钟）<input type="number" data-key="minMinutes" value="{{minMinutes}}" bindinput="input"/></view>
@@ -64,10 +76,15 @@
       </block>
       <view class="note" wx:else>开启后，系统会在发布时自动查找相似活动，匹配成功将通知相关负责人。</view>
     </block>
-    <view class="line">允许圈外查看摘要<switch color="#215dd7" checked="{{publicSummary}}" bindchange="input" data-key="publicSummary"/></view>
-    <view class="note">{{publicSummary?'仅公开标题、分类、圈名、区域和时间，请勿在标题里留联系方式。':'仅当前圈子正式成员可见。'}}</view>
+    <block wx:if="{{!linked}}">
+      <view class="line">允许圈外查看摘要<switch color="#215dd7" checked="{{publicSummary}}" bindchange="input" data-key="publicSummary"/></view>
+      <view class="note">{{publicSummary?'仅公开标题、分类、圈名、区域和时间，请勿在标题里留联系方式。':'仅当前圈子正式成员可见。'}}</view>
+    </block>
     <input class="pad" placeholder="回报及提供方（选填）" maxlength="80" value="{{reward}}" bindinput="input" data-key="reward"/>
   </view>
-  <view class="dock"><button class="primary" loading="{{busy}}" disabled="{{busy}}" bindtap="submit">{{editing?'保存修改':grant?'确认代发':'确认发布'}}</button></view>
+  <view class="dock"><button class="primary" loading="{{busy}}" disabled="{{busy}}" bindtap="submit">{{assistantMode?'保存草稿并返回预览':editing?'保存修改':grant?'确认代发':'确认发布'}}</button></view>
 </view>
-<view wx:elif="{{!busy}}" class="wrap"><button bindtap="reload">重新加载</button></view>
+<view wx:elif="{{!busy}}" class="wrap">
+  <view class="note tip" wx:if="{{draftError}}">{{draftError}}</view>
+  <button bindtap="reload">重新加载</button>
+</view>

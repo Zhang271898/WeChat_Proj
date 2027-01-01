@@ -1,0 +1,71 @@
+<include src="./header.wxml"/>
+<view wx:if="{{ready && scope.active}}" class="wrap review {{order.status==='ready'?'with-footer':''}}">
+  <view class="sheet {{order.status}}">
+    <view class="between gap">
+      <text class="op">{{order.label}}</text>
+      <text class="state">{{order.statusText}}</text>
+    </view>
+    <view class="heading break">{{order.title}}</view>
+    <view wx:if="{{order.status==='ready'}}" class="stamp">有效至 {{order.until}}（北京时间）</view>
+    <view wx:else class="stamp">{{order.at}} · 北京时间</view>
+  </view>
+  <block wx:if="{{order.status==='ready'}}">
+    <view class="alert break">{{info.effect}}</view>
+    <view wx:if="{{order.op==='join'}}" class="card">
+      <view class="title">你接受哪种结果？</view>
+      <view class="note" wx:if="{{choices.fixed}}">已按本轮要求限制报名方式。修改条件请返回对话。</view>
+      <block wx:for="{{modes}}" wx:key="id">
+        <button wx:if="{{!choices.fixed || choices.fixed===item.id}}" class="option row gap {{choices.expected===item.id?'selected':''}}"
+          data-field="expected" data-value="{{item.id}}" data-id="{{order.id}}" data-version="{{order.version}}" bindtap="change">
+          <view class="dot"></view>
+          <view class="grow"><view>{{item.name}}</view><view class="note">{{item.hint}}</view></view>
+        </button>
+      </block>
+      <block wx:if="{{info.roles.length}}">
+        <view class="title pad">选择岗位</view>
+        <view class="actions pad">
+          <block wx:for="{{info.roles}}" wx:key="*this">
+            <button wx:if="{{!choices.fixedRole || choices.fixedRole===item}}" class="small {{item===choices.role?'primary':''}}"
+              data-field="role" data-value="{{item}}" data-id="{{order.id}}" data-version="{{order.version}}" bindtap="change">{{item}}</button>
+          </block>
+        </view>
+      </block>
+    </view>
+    <view class="section-head between">
+      <text>本次操作明细</text>
+      <text class="note">{{order.op==='publish'?'草稿':'条件'}} V{{sourceVersion}}</text>
+    </view>
+  </block>
+  <view wx:elif="{{order.status==='done'}}" class="result">
+    <view class="title break">{{info.summary}}</view>
+    <view class="note pad">本人单次确认 · 已写入本地演示业务</view>
+  </view>
+  <view wx:elif="{{order.status==='expired'}}" class="alert">{{info.block || '本次核对已过期，或条件、权限有变化。'}} 请返回对话，刷新后重新选择，旧卡片不会提交。</view>
+  <view wx:elif="{{order.status==='pending'}}" class="alert">尚未查到业务回执。请下拉刷新或到原页面核实，在此之前不会再次提交。</view>
+  <view wx:else class="alert">{{order.status==='closed'?'已结束人工核对，原业务结果以原页面为准。':'已放弃本次操作，未提交。'}}</view>
+  <view class="card facts" wx:if="{{info.lines.length}}">
+    <view class="fact break" wx:for="{{info.lines}}" wx:key="index">{{item}}</view>
+    <button wx:if="{{info.needsSkill}}" class="skill {{choices.qualified?'selected':''}}" data-id="{{order.id}}" data-version="{{order.version}}"
+      data-field="qualified" bindtap="change">{{choices.qualified?'✓ 已阅读岗位技能要求':'○ 我已阅读岗位技能要求'}}</button>
+  </view>
+  <view class="references" wx:if="{{info.links.length}}">
+    <view class="section-head">{{order.status==='done'?'继续到原页面':'相关页面'}}</view>
+    <button wx:for="{{info.links}}" wx:key="url" class="link between gap" bindtap="visit" data-index="{{index}}" data-id="{{order.id}}" data-version="{{order.version}}">
+      <text class="grow break">{{item.label}}</text><text>›</text>
+    </button>
+  </view>
+  <view wx:if="{{order.requestId}}" class="note trace break">业务单号　{{order.requestId}}</view>
+  <view wx:if="{{order.status==='ready'}}" class="footer">
+    <view class="warn break" wx:if="{{info.block}}">{{info.block}}</view>
+    <view class="hint" wx:else>确认后将修改本圈演示数据，仅执行这一次</view>
+    <view class="actions">
+      <button class="small" bindtap="dismiss" disabled="{{busy}}" data-id="{{order.id}}" data-version="{{order.version}}">放弃本次</button>
+      <button class="small primary" bindtap="submit" loading="{{busy}}" disabled="{{busy || !!info.block}}" data-id="{{order.id}}" data-version="{{order.version}}">{{submitText}}</button>
+    </view>
+  </view>
+  <view wx:else class="actions pad">
+    <button class="small" wx:if="{{order.status==='pending'}}" bindtap="dismiss" data-id="{{order.id}}" data-version="{{order.version}}">已人工核对</button>
+    <button class="small" wx:if="{{order.status==='pending' || order.status==='done'}}" bindtap="reload" loading="{{busy}}">刷新结果</button>
+    <button class="small primary" bindtap="back">返回上一页</button>
+  </view>
+</view>

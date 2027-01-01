@@ -110,6 +110,17 @@ test('入圈权限、旧版数据兼容、只有结案后有记录，主持人�
   assert.deepEqual((await records()).items, [])
   assert.deepEqual((await request('record.list', {}, { orgId: 'org02' })).items, [])
 })
+test('A1 独立复核不授予查看集合点的权限', async () => {
+  const eventId = await finish()
+  const n = store().notices.find((x) => x.id === eventId)
+  n.place = '服务中心D711门'
+  n.outcome = '已在' + n.place + '完成'
+  await request('appeal.create', { eventId, reason: '请核对' + n.place })
+  as(1)
+  const data = await records()
+  assert.equal(data.reviews.length, 1)
+  assert.ok(!JSON.stringify(data).includes(n.place))
+})
 test('提交、凭证持久化、站内消息定位、改判、名单和统计更新，练习与本地记录隔离', async () => {
   const eventId = await finish()
   const p = await open({ record: eventId })

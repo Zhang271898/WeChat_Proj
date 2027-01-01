@@ -1,0 +1,146 @@
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const { setup, mount, render, tap } = require('./assistant-helper')
+
+const sample = { goal: '周六篮球活动', intent: 'publish' }
+const card = (task) => tap({ id: task.id, version: task.version })
+function visible(name, page, operations = []) {
+  const { tree, text } = render(name, page.data)
+  function verify(node) {
+    if (typeof node === 'string') return
+    if (node.attr?.['data-op']) operations.push(node.attr['data-op'])
+    for (const [key, handler] of Object.entries(node.attr || {})) {
+      if (/^(bind|catch)(tap|input)$/.test(key)) assert.equal(typeof page[handler], 'function', handler)
+    }
+    for (const child of node.children || []) verify(child)
+  }
+  verify(tree)
+  return text
+}
+
+test('助手任务中心按四组筛选，从详情返回时跟随已转组的任务', async () => {
+  const env = setup()
+  const list = await mount('tasks')
+  assert.deepEqual(list.data.counts, [0, 0, 0, 0])
+  const id = await env.act('create', sample)
+  for (const action of ['confirm', 'pause', 'cancel']) {
+    const other = await env.act('create', { ...sample, goal: '样例 ' + action })
+    await env.act(action, { id: other, version: 1 })
+  }
+  await list.onPullDownRefresh()
+  assert.deepEqual(list.data.counts, [1, 1, 1, 1])
+  for (const group of [1, 2, 3, 0]) {
+    list.filter(tap({ group }))
+    assert.equal(list.data.selected, group)
+  }
+  list.openTask(tap({ id }))
+  assert.match(env.links.at(-1), /detail\?/)
+  assert.ok(env.links.at(-1).includes('id=' + id))
+  await env.act('confirm', { id, version: 1 })
+  await list.onShow()
+  assert.equal(list.data.selected, 1)
+  assert.deepEqual(list.data.counts, [0, 2, 1, 1])
+})
+
+test('助手任务详情能补充目标、指定意图、确认及逐步模拟，重开仍能继续', async () => {
+  const env = setup()
+  const id = await env.act('create', { goal: '打球', intent: '' })
+  const detail = await mount('detail', { id })
+  assert.ok(detail.data.editing)
+  detail.inputGoal({ detail: { value: '  周六篮球活动  ' } })
+  detail.pickIntent(tap({ intent: 'publish' }))
+  await detail.saveGoal(card(detail.data.task))
+  assert.equal(detail.data.task.goal, sample.goal)
+  assert.equal(detail.data.task.intent, sample.intent)
+  assert.equal(detail.data.task.status, 'confirm')
+  assert.equal(detail.data.editing, false)
+  await detail.perform(tap({ op: 'confirm', id, version: 2 }))
+  assert.equal(detail.data.task.status, 'ready')
+  await detail.perform(tap({ op: 'step', id, version: 3 }))
+  assert.equal(detail.data.task.completed, 1)
+  const reopened = await mount('detail', { id })
+  assert.equal(reopened.data.task.status, 'running')
+  await reopened.perform(tap({ op: 'step', id, version: 4 }))
+  assert.equal(reopened.data.task.status, 'done')
+  const ordered = (await env.read()).logs.filter((l) => l.taskId === id).reverse()
+  assert.deepEqual(reopened.data.history.map((l) => l.id), ordered.map((l) => l.id))
+  assert.equal(reopened.data.task.completed, 2)
+  assert.deepEqual(reopened.data.task.actions, [])
+})
+
+test('助手任务详情可暂停、恢复、二次确认取消，未确认的旧版按钮只能刷新', async () => {
+  const env = setup()
+  const id = await env.act('create', sample)
+  const detail = await mount('detail', { id })
+  await detail.perform(tap({ op: 'pause', id, version: 1 }))
+  assert.equal(detail.data.task.status, 'paused')
+  await detail.perform(tap({ op: 'resume', id, version: 2 }))
+  assert.equal(detail.data.task.status, 'confirm')
+  await detail.perform(tap({ op: 'confirm', id, version: 1 }))
+  assert.equal((await env.read()).tasks[0].status, 'confirm')
+  await detail.perform(tap({ op: 'cancel', id, version: 3 }))
+  assert.match(env.modals.at(-1).title, /取消/)
+  assert.equal(detail.data.task.status, 'cancelled')
+})
+
+test('助手任务详情切换账号后清除目标、编辑文本及时间线', async () => {
+  const env = setup()
+  const id = await env.act('create', { goal: '周六约球', intent: '' })
+  const detail = await mount('detail', { id })
+  detail.inputGoal({ detail: { value: '私有输入' } })
+  env.switchTo('u04')
+  await detail.onShow()
+  assert.equal(detail.data.task, null)
+  assert.deepEqual(detail.data.history, [])
+  assert.doesNotMatch(JSON.stringify(detail.data), /周六约球|私有输入/)
+})
+
+test('助手任务详情同版本刷新保留编辑，其他页面修改后丢弃旧输入并禁止旧卡覆盖', async () => {
+  const env = setup()
+  const id = await env.act('create', sample)
+  const detail = await mount('detail', { id })
+  detail.edit()
+  detail.inputGoal({ detail: { value: '本页修改' } })
+  const stale = card(detail.data.task)
+  await detail.onPullDownRefresh()
+  assert.equal(detail.data.editGoal, '本页修改')
+  await env.act('choose', { id, version: 1, goal: '其他页面的新内容', intent: 'find' })
+  await detail.onShow()
+  assert.equal(detail.data.editing, false)
+  assert.equal(detail.data.editGoal, '')
+  detail.edit()
+  detail.inputGoal({ detail: { value: '旧卡点击' } })
+  await detail.saveGoal(stale)
+  assert.equal((await env.read()).tasks[0].goal, '其他页面的新内容')
+})
+
+test('助手任务中心与详情微信模板只显示本组，标出演示、授权与步骤进度',
+  { skip: !process.env.WECHAT_WCC }, async () => {
+    const env = setup()
+    const id = await env.act('create', sample)
+    const other = await env.act('create', { ...sample, goal: '另一个目标' })
+    await env.act('pause', { id: other, version: 1 })
+    const list = await mount('tasks')
+    list.filter(tap({ group: 0 }))
+    const text = visible('tasks', list)
+    for (const label of ['待我处理', '执行或监测中', '已暂停', '已结束', '青禾校园', '周六篮球活动', '截止', '下一步'])
+      assert.ok(text.includes(label), label)
+    assert.doesNotMatch(text, /另一个目标|undefined|NaN|null/)
+    list.filter(tap({ group: 2 }))
+    assert.match(visible('tasks', list), /另一个目标/)
+    const detail = await mount('detail', { id })
+    const content = () => visible('detail', detail)
+    for (const label of ['演示，未执行真实业务', '确认模拟', '暂停', '取消任务', '重新核对', '授权管理', '执行记录'])
+      assert.ok(content().includes(label), label)
+    const beforeEdit = [], duringEdit = []
+    visible('detail', detail, beforeEdit)
+    assert.ok(beforeEdit.includes('confirm'))
+    detail.edit()
+    assert.match(visible('detail', detail, duringEdit), /保存并核对/)
+    assert.ok(!duringEdit.includes('confirm'))
+    detail.edit()
+    await env.act('confirm', { id, version: 1 })
+    await detail.onPullDownRefresh()
+    assert.match(content(), /推进一步/)
+    assert.doesNotMatch(content(), /另一个目标|undefined|NaN|null/)
+  })

@@ -8,7 +8,9 @@
     <view class="note pad">{{item.author}} 发起{{item.agent?' · '+item.agent+' 代发':''}}　{{item.posted}}{{item.sample?' · 示例':''}}{{item.kind==='event'?' · 规则 V'+item.ruleVersion:''}}</view>
     <view class="facts">
       <view class="fact"><text>时间</text><view class="grow">{{item.when}}</view></view>
-      <view class="fact"><text>地点</text><view class="grow break">{{item.area}}{{item.place && item.place!==item.area?' · '+item.place:''}}</view></view>
+      <view class="fact"><text>区域</text><view class="grow break">{{item.area}}{{item.venue && item.venue!==item.area?' · '+item.venue:''}}</view></view>
+      <view wx:if="{{item.place && item.place!==item.area}}" class="fact"><text>集合点</text><view class="grow break">{{item.place}}</view></view>
+      <view wx:elif="{{item.restricted}}" class="fact"><text>详情</text><view class="grow note">{{item.archived || item.state!=='open' || (item.mergeLock && !item.entry)?'集合点及图片受限':item.kind==='help'?'响应后可查看集合点及图片':item.provisional?'确认转场后可查看集合点及图片':'正式报名后可查看集合点及图片'}}</view></view>
       <view class="fact"><text>截止</text><view class="grow">{{item.until}}</view></view>
     </view>
     <view wx:if="{{item.previous}}" class="warn break">变更前 · {{item.previous}}</view>
@@ -17,9 +19,23 @@
       <image wx:for="{{item.images}}" wx:key="*this" src="{{item}}" class="pic" mode="aspectFill" data-i="{{index}}" catchtap="preview"/>
     </view>
     <view class="note pad break" wx:if="{{item.reward}}">回报说明 · {{item.reward}}</view>
-    <view class="note pad">{{item.publicSummary?'圈外可见摘要':'仅限本圈成员'}}{{item.canMerge?'　·　接受合办建议':''}}</view>
+    <view class="note pad">{{item.groupOnly?'群内复办 · 各场报名记录相互独立':item.fromHelp?'由求助转为定时活动':item.publicSummary?'圈外可见摘要':'仅限本圈成员'}}{{item.canMerge?'　·　接受合办建议':''}}</view>
   </view>
   <block wx:if="{{item.kind==='event'}}">
+  <view wx:if="{{item.before && ((item.host && !item.mergeLock && !item.mergedFrom) || item.roles.length || item.rolesChanged)}}" class="card">
+    <view class="between" catchtap="openService" data-url="{{positionLink}}">
+      <text class="title">{{item.rolesChanged?'岗位变更':item.host?'岗位管理':'岗位资格'}}</text>
+      <text class="blue">{{item.rolesChanged?'查看前后对照':item.host && !item.mergeLock && !item.mergedFrom?'核对与调整':'查看岗位要求'}}　›</text>
+    </view>
+    <view wx:if="{{item.requireQualification}}" class="note pad">本场需要本人逐岗确认技能。确认技能后仍需报名。</view>
+    <view wx:if="{{item.entry.reconfirm}}" class="note pad">请核对新安排，重新确认参加或无责退出。</view>
+  </view>
+  <view wx:if="{{item.canDispute || (!item.before && !item.archived && (item.verifier || item.entry.confirmedAt))}}" class="card between" catchtap="openService" data-url="{{verificationLink}}">
+    <text class="title">核验与复核</text><text class="blue">{{item.canDispute?'移除复核':item.verifier?'核验与申请':'补签申请'}}　›</text>
+  </view>
+  <view class="card between" wx:if="{{groupLink}}" catchtap="openService" data-url="{{groupLink}}">
+    <text class="title">进入活动群</text><text class="blue">{{item.mine?'讨论、补招与复办':'讨论与通知'}}　›</text>
+  </view>
   <view class="card" wx:if="{{item.recommendations.length}}">
     <view class="between"><text class="title">发现相似活动</text><text class="tag">{{item.recommendations[0].sourceCount>2?'已通知各方':'已通知双方'}}</text></view>
     <view class="line" wx:for="{{item.recommendations}}" wx:key="id" data-url="{{item.link}}" catchtap="openService">
@@ -32,8 +48,8 @@
   </view>
   <view class="card" wx:if="{{item.mergeLock}}">
     <view class="title">{{item.provisional?'合办待确认':'正在预留转场名额'}}</view>
-    <view class="note pad">{{item.provisional?'请在截止前确认新场。未成行或退出新场时，将按原规则恢复原报名。':'正在等待新场确认，暂时不能新增报名或调整活动。未选择转场的成员可照常确认。'}}</view>
-    <view wx:if="{{item.host || (item.entry && !item.entry.waiting && !item.entry.reconfirm)}}" class="blue pad" catchtap="openService" data-url="{{negotiation}}">查看合办进度　›</view>
+    <view class="note pad">{{item.transferHint}}</view>
+    <view wx:if="{{item.host || item.transferReserved || (item.entry && !item.entry.waiting && !item.entry.reconfirm)}}" class="blue pad" catchtap="openService" data-url="{{negotiation}}">查看合办进度　›</view>
   </view>
   <view class="card">
     <view class="between"><text class="title">参加确认</text><text class="note">{{item.phase}} · 最低 {{item.minimum}} 人开展</text></view>
@@ -53,17 +69,24 @@
     <picker wx:if="{{item.canJoin && roleNames.length}}" value="{{role}}" range="{{roleNames}}" bindchange="pickRole">
       <view class="line"><text>报名岗位</text><text>{{roleNames[role]}}　›</text></view>
     </picker>
-    <view wx:if="{{item.before && !item.provisional}}" class="note pad">{{item.confirmRelease?'报名截止前未确认将释放名额':'请在活动开始前确认参加'}}。{{item.waitlist?'候补邀请最长保留 '+item.inviteMinutes+' 分钟，活动开始时失效。':'本场不接受候补。'}}</view>
+    <view class="warn" wx:if="{{item.canJoin && waitOnly && !item.full}}">剩余名额需留给其他必要岗位。{{item.waitlist?'当前岗位可候补。':'请选择其他岗位。'}}</view>
+    <view wx:if="{{!item.host && !item.transferReserved && item.before && !item.available}}" class="line blue" catchtap="openService" data-url="{{availabilityLink}}">可用时段未覆盖整场，前往调整　›</view>
+    <view class="note pad" wx:if="{{item.waitPosition}}">候补第 {{item.waitPosition}} 位{{item.entry.role?' · 本岗第 '+item.rolePosition+' 位':''}}。优先补齐必要岗位，实际顺序受资格、时段和日程影响。</view>
+    <view wx:if="{{item.before && !item.provisional && !item.transferReserved}}" class="note pad">{{item.confirmRelease?'报名截止前未确认将释放名额':'请在活动开始前确认参加'}}。{{item.waitlist?'候补邀请最长保留 '+item.inviteMinutes+' 分钟，活动开始时失效。':'本场不接受候补。'}}</view>
     <view wx:if="{{item.conflict}}" class="warn">与其他活动时间冲突，请先调整日程。</view>
     <view wx:if="{{!item.host}}">
       <view wx:if="{{item.entry}}" class="label">我的状态 · {{item.label}} {{item.entry.role}}</view>
       <view class="note break" wx:if="{{item.brief}}">{{item.brief}}</view>
-      <button wx:if="{{item.canLeave && item.action}}" data-op="leave" disabled="{{busy}}" class="danger pad" catchtap="act">{{item.entry.inviteUntil?'拒绝补位':item.entry.reconfirm?'不同意，退出活动':'退出活动'}}</button>
+      <button wx:if="{{item.canLeave && item.action}}" data-op="leave" disabled="{{busy}}" class="danger pad" catchtap="act">{{item.entry.inviteUntil?'拒绝补位':item.entry.reconfirm?'不同意，无责退出':'退出活动'}}</button>
     </view>
+  </view>
+  <view class="card between" wx:if="{{forecastLink && item.mine}}" catchtap="openService" data-url="{{forecastLink}}">
+    <text class="title">缺员预测</text><text class="blue">{{item.outcome?'核对预测和到场':'人数与岗位缺口'}}　›</text>
   </view>
   <view class="card" wx:if="{{item.canMerge}}">
     <view class="between"><text class="title">合办协作</text><text class="blue" catchtap="openService" data-url="{{mergeLink}}">手动查找　›</text></view>
     <view class="note pad">自动匹配已开启。发现同圈相似活动时，相关负责人都会收到站内消息。回复合办意向不会更改原报名。</view>
+    <view class="line blue" catchtap="openService" data-url="{{flexLink}}">灵活协作 · 备选时段、场馆和资源　›</view>
   </view>
   <view class="card" wx:if="{{item.outcome}}">
     <view class="title">结案结果</view>
@@ -76,6 +99,7 @@
     <view class="card">
       <view class="between"><text class="title">成员名单</text><text class="blue" wx:if="{{item.canRemind}}" data-op="remind" catchtap="act">提醒确认</text></view>
       <view wx:if="{{item.canCheck}}" class="note pad">已核验 {{item.verified}} / {{item.confirmed}} 人 · 结案前可以更正</view>
+      <view class="warn" wx:if="{{item.pendingMakeup}}">有补签正在独立复核，请等待处理后再结案。</view>
       <view class="tabs">
         <view wx:for="{{tabs}}" wx:key="*this" data-i="{{index}}" class="tab {{tab===index?'selected':''}}" catchtap="tab">{{item}}</view>
       </view>
@@ -85,7 +109,8 @@
         <view class="between"><text class="time grow break">{{row.time}} {{row.reason}}{{row.expires?' · 邀请至 '+row.expires:''}}</text>
           <text class="remove" wx:if="{{item.canRemove && tab!==4}}" data-op="remove" data-user="{{row.userId}}" catchtap="act">移除</text>
         </view>
-        <view class="row gap" wx:if="{{item.canCheck && row.confirmedAt}}">
+        <view class="note pad" wx:if="{{row.pendingMakeup || row.makeupApproved}}">{{row.makeupApproved?'补签已通过':'补签复核中'}}</view>
+        <view class="row gap" wx:elif="{{item.canCheck && row.confirmedAt}}">
           <button class="grow {{row.attendance==='present'?'primary':''}}" data-op="check" data-user="{{row.userId}}" data-mark="present" disabled="{{busy}}" catchtap="act">已到场</button>
           <button class="grow {{row.attendance==='absent'?'danger':''}}" data-op="check" data-user="{{row.userId}}" data-mark="absent" disabled="{{busy}}" catchtap="act">未到场</button>
         </view>
@@ -102,11 +127,15 @@
             <picker mode="date" value="{{item.date}}" start="{{today}}" data-i="{{index}}" data-field="date" bindchange="pick"><view class="pick">{{item.date}}</view></picker>
             <picker mode="time" value="{{item.time}}" data-i="{{index}}" data-field="time" bindchange="pick"><view class="pick">{{item.time}}</view></picker>
           </view>
-          <input placeholder="具体地点" maxlength="60" value="{{place}}" bindinput="place"/>
+          <view class="label">圈内场地（选填）</view>
+          <input placeholder="圈内成员可见，请勿填写集合点" maxlength="40" value="{{venue}}" bindinput="venue"/>
+          <view class="label">具体集合点</view>
+          <input placeholder="仅发起人和正式报名者可见" maxlength="60" value="{{place}}" bindinput="place"/>
           <button class="primary pad" data-op="change" catchtap="act" disabled="{{busy}}">保存并通知成员</button>
         </block>
       </view>
-      <view class="note pad" wx:if="{{!item.canCheck}}">活动开始后，由你核验到场情况。</view>
+      <view class="note pad" wx:if="{{item.pendingMakeup}}">补签结果将自动更新到成员名单。</view>
+      <view class="note pad" wx:elif="{{!item.canCheck}}">活动开始后，可由你或规则指定的核验人核验到场情况。</view>
       <view class="note pad" wx:elif="{{!item.canFinish}}">活动结束并完成全部核验后可结案。</view>
       <block wx:else>
         <view class="note pad">{{!item.confirmed?'无人确认，请取消活动。':item.verified!==item.confirmed?'请先核验全部已确认成员。':'结案后会保存活动结果和个人履约记录。'}}</view>
@@ -122,11 +151,14 @@
       <view class="note pad" wx:if="{{item.entry}}">你已响应这条求助</view>
       <block wx:if="{{item.mine}}">
         <view class="line" wx:for="{{item.entries}}" wx:key="userId"><text>{{item.name}}</text><text>{{item.time}}</text></view>
-        <view class="manage pad" wx:if="{{item.state==='open'}}">
+        <view class="manage pad" wx:if="{{item.state==='open' && !item.converted}}">
           <button data-op="solved" catchtap="act">标记已解决</button>
           <button class="danger" data-op="cancelled" catchtap="act">取消求助</button>
         </view>
       </block>
+      <view wx:if="{{item.converted}}" class="note pad">已转为定时活动。原响应不占名额，报名情况以关联活动为准。</view>
+      <button wx:if="{{helpLink}}" class="primary pad" catchtap="openService" data-url="{{helpLink}}">{{item.converted?(item.mine?'查看邀请进度':'查看活动邀请'):'转为定时活动'}}</button>
+      <view wx:if="{{convertedLink}}" class="line blue" catchtap="openService" data-url="{{convertedLink}}">查看关联活动　›</view>
     </view>
   </block>
   <view wx:if="{{item.mine && !item.mergeLock && item.state!=='hidden'}}" class="report note" data-op="hidden" catchtap="act">从广场下架</view>
@@ -134,20 +166,22 @@
     <view class="row gap"><button class="grow" open-type="share">分享摘要</button><button class="grow" bindtap="copy">复制摘要</button></view>
     <view class="note pad">演示数据只在本机保存，其他设备无法打开本机详情。可复制摘要分享文字。</view>
   </view>
-  <view wx:if="{{!item.mine && !item.viaMe}}" class="report note" catchtap="act" data-op="report">{{item.reported?'已举报':'举报这条需求'}}</view>
+  <view wx:if="{{item.reportId}}" class="report blue" catchtap="openService" data-url="{{reportLink}}">已举报 · 查看进度　›</view>
+  <view wx:elif="{{item.canReport}}" class="report note" catchtap="act" data-op="report">举报这条需求</view>
   <view class="dock row gap">
     <view class="fav" catchtap="act" data-op="star">{{item.starred?'★ 已收藏':'☆ 收藏'}}</view>
     <button class="grow primary" wx:if="{{item.mine}}" disabled="{{!canEdit || busy}}" catchtap="openService" data-url="{{editLink}}">{{canEdit?'编辑内容':item.phase || item.status}}</button>
-    <button class="grow primary" wx:elif="{{item.action}}" data-op="{{item.action}}" disabled="{{busy || item.conflict}}" catchtap="act">{{item.action==='accept'?'接受补位':item.entry.reconfirm?'同意变更并确认':'确认参加'}}</button>
+    <button class="grow primary" wx:elif="{{mustQualify && (item.canJoin || item.action)}}" disabled="{{busy}}" catchtap="openService" data-url="{{positionLink}}">确认岗位技能</button>
+    <button class="grow primary" wx:elif="{{item.action}}" data-op="{{item.action}}" disabled="{{busy || item.conflict || !item.available}}" catchtap="act">{{item.action==='accept'?'接受补位':item.entry.reconfirm?'同意变更并确认':'确认参加'}}</button>
     <button class="grow" wx:elif="{{item.entry}}" disabled="{{!canLeave || busy}}" data-op="leave" catchtap="act">{{canLeave?(item.kind==='help'?'取消响应':item.entry.waiting?'退出候补':'退出活动'):(item.phase || item.status)}}</button>
-    <button class="grow primary" wx:else disabled="{{!item.open || busy || (item.conflict && !item.full)}}" data-op="join" catchtap="act">{{item.open?(item.status==='可候补'?'登记候补':item.kind==='help'?'我能帮忙':'立即报名'):item.status}}</button>
+    <button class="grow primary" wx:else disabled="{{!item.open || busy || (item.conflict && !waitOnly) || (item.kind==='event' && !item.available) || (waitOnly && !item.waitlist)}}" data-op="join" catchtap="act">{{item.open?(waitOnly?(item.waitlist?'登记候补':'该岗暂无名额'):item.kind==='help'?'我能帮忙':'立即报名'):item.status}}</button>
   </view>
 </view>
 <view class="wrap" wx:elif="{{summary && summary.withdrawn}}">
-  <view class="card"><view class="pill">活动已下架</view><view class="title pad break">{{summary.title}}</view><view class="note pad break">{{summary.reason}}</view><view class="note">{{summary.when}}</view></view>
+  <view class="card"><view class="pill">{{summary.groupOnly?'群内活动':'活动已下架'}}</view><view class="title pad break">{{summary.title}}</view><view class="note pad break">{{summary.reason}}</view><view class="note">{{summary.when}}</view></view>
 </view>
 <view class="wrap" wx:elif="{{summary}}">
   <view class="blue" catchtap="openService" data-url="{{circleLink}}">查看圈子　›</view>
-  <view class="card"><view class="pill">{{summary.orgName}} · {{summary.category}}</view><view class="title pad break">{{summary.title}}</view><view class="note pad">{{summary.area}} · {{summary.when}}</view><view class="note pad">加入圈子后可查看完整需求和报名。</view></view>
+  <view class="card"><view class="pill">{{summary.orgName}} · {{summary.category}}</view><view class="title pad break">{{summary.title}}</view><view class="note pad">{{summary.area}} · {{summary.when}}</view><view class="note pad">加入圈子后可查看需求。具体集合点和图片需正式报名或响应后查看。</view></view>
 </view>
 <view class="wrap" wx:elif="{{!busy}}"><view class="empty">无法查看这条需求</view><button bindtap="reload">重新加载</button></view>

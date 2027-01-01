@@ -1,0 +1,297 @@
+<include src="./header.wxml"/>
+<template name="timing">
+  <view class="schedule">
+    <view class="moment"><view class="dot"></view><view class="grow"><view class="kicker">下次检查</view>{{next || '暂无安排'}}</view></view>
+    <view class="moment"><view class="dot gold"></view><view class="grow"><view class="kicker">目标活动</view>{{target || '暂无安排'}}</view></view>
+  </view>
+</template>
+<template name="matches">
+  <view class="card group" wx:if="{{items.length}}">
+    <view class="match" wx:for="{{items}}" wx:key="id">
+      <view class="break strong">{{item.title}}</view>
+      <view class="note break">{{item.detail}}</view>
+      <view wx:if="{{item.block}}" class="warn break">{{item.block}}</view>
+      <button wx:if="{{item.url}}" class="small" bindtap="visit" data-revision="{{revision}}" data-id="{{item.id}}">去原页核对　›</button>
+    </view>
+  </view>
+</template>
+
+<view class="wrap cycle {{mode==='edit' || mode==='preview' ? 'docked' : ''}}" wx:if="{{ready && scope.active}}">
+  <view class="between gap top">
+    <text class="note">本机运行 · 北京时间</text>
+    <button wx:if="{{mode==='list'}}" class="small" bindtap="go" data-page="preferences">我的偏好　›</button>
+    <button wx:else class="small" bindtap="all" data-revision="{{revision}}" disabled="{{busy}}">全部计划</button>
+  </view>
+  <view class="demo-note stop" wx:if="{{halted}}" bindtap="go" data-page="grants">已暂停全部自动执行。请先到授权管理解除暂停　›</view>
+  <view class="demo-note stop" wx:if="{{pendingId && !task}}" bindtap="go" data-page="repeat" data-id="{{pendingId}}">
+    已有业务结果待核对，核对后才能创建自动操作计划　›
+  </view>
+  <block wx:if="{{mode==='list'}}">
+    <view class="cover-box">
+      <view class="calendar" aria-hidden="true">
+        <view class="binding"></view>
+        <view class="dates"><view wx:for="{{week}}" wx:key="*this"></view></view>
+        <view class="tick">✓</view>
+      </view>
+      <view class="headline">周期任务</view>
+      <view class="explain">提前检查每周或每天的活动。<view>默认只查，自动操作由你授权。</view></view>
+      <button class="start" bindtap="go" data-page="repeat" data-id="new" disabled="{{busy || halted}}">＋ 新建计划</button>
+    </view>
+    <view class="between section-head"><text>我的计划 · {{repeats.length}}</text><text class="note">今日自动操作 {{todayUsed}} / 5 次</text></view>
+    <view wx:for="{{repeats}}" wx:key="id" class="card plan" bindtap="go" data-page="repeat" data-id="{{item.id}}" aria-role="link">
+      <view class="between gap">
+        <view class="title grow break">{{item.title}}</view>
+        <text class="pill {{item.status}}">{{item.statusLabel}}</text>
+      </view>
+      <view wx:if="{{item.next}}" class="next-line">下次检查　{{item.next}}</view>
+      <view class="note" wx:if="{{item.target}}">目标活动　{{item.target}}</view>
+      <view class="note" wx:if="{{item.upcoming}}">下轮操作　{{item.upcoming}}</view>
+      <view class="note summary break">{{item.summary}}</view>
+      <view wx:if="{{item.attention}}" class="demo-note stop break">{{item.attention}}</view>
+      <view class="between more"><text class="time">{{item.authorized ? '已授权自动操作' : '无自动写入授权'}}</text><text class="blue">查看计划　›</text></view>
+    </view>
+    <view wx:if="{{!repeats.length}}" class="card note">暂时没有周期任务。试试每周五 18:00 查找周六下午的篮球活动。</view>
+    <view class="note policy">启动、回到前台或手动检查时运行。关闭小程序后无法保证准时执行。错过多轮只汇总仍有效的信息，不补做过期操作。</view>
+    <button class="wide" bindtap="reload" loading="{{busy}}" disabled="{{busy}}">检查全部计划</button>
+  </block>
+
+  <block wx:elif="{{mode==='edit'}}">
+    <view class="headline">新建周期任务</view>
+    <view class="note intro">先决定允许的动作，再分别设置检查时间与目标活动。</view>
+    <view class="card group">
+      <view class="options">
+        <button wx:for="{{operations}}" wx:key="id" class="{{form.op===item.id?'on':''}}" bindtap="change"
+          data-key="op" data-value="{{item.id}}" data-revision="{{revision}}" disabled="{{busy || (restricted && item.id!=='watch')}}">{{item.name}}</button>
+      </view>
+      <view class="note policy">{{hint}}</view>
+      <view class="demo-note stop" wx:if="{{restricted}}" bindtap="go" data-page="chat">{{restricted}}　去智能对话 ›</view>
+      <view class="note policy" wx:if="{{excluded}}">本次已排除　{{excluded}}</view>
+    </view>
+    <block wx:if="{{!writing}}">
+      <view class="between section-head"><text>使用本圈偏好</text><button class="small" bindtap="go" data-page="preferences">管理偏好　›</button></view>
+      <view class="card group" wx:if="{{choices.length}}">
+        <view class="note policy">仅使用你选中的偏好。关闭或删除相关偏好后，计划会暂停。</view>
+        <button wx:for="{{choices}}" wx:key="key" class="choice line {{item.on?'chosen':''}}" aria-role="checkbox" aria-checked="{{item.on}}"
+          bindtap="change" data-key="bind" data-value="{{item.key}}" data-revision="{{revision}}">
+          <view class="grow break">{{item.label}}</view><view class="box">{{item.on?'✓':''}}</view>
+        </button>
+      </view>
+      <view class="note" wx:else>暂无可引用的偏好，本次明确要求优先。</view>
+    </block>
+    <view class="note" wx:elif="{{!publishing}}">自动操作需要单独确认条件，不会沿用长期偏好。</view>
+
+    <block wx:if="{{publishing}}">
+      <view class="between section-head"><text>核对固定模板</text><button class="small" bindtap="go" data-page="chat">去智能对话　›</button></view>
+      <view class="card group" wx:if="{{template}}">
+        <view class="title fact break">{{template.title}}</view>
+        <view class="fact break" wx:for="{{template.lines}}" wx:key="*this">{{item}}</view>
+        <button wx:if="{{template.merge}}" class="choice line {{form.allowMerge?'chosen':''}}" bindtap="change" data-key="allowMerge"
+          data-revision="{{revision}}" aria-role="checkbox" aria-checked="{{form.allowMerge}}">
+          <view class="grow">允许发布时通知合办各方<view class="note">不代替本人同意方案或转场。</view></view>
+          <view class="box">{{form.allowMerge?'✓':''}}</view>
+        </button>
+      </view>
+      <view class="demo-note" wx:else>请先在智能对话中准备一份定时活动草稿，再回来核对固定内容。</view>
+    </block>
+    <view class="section-head">什么时候检查？</view>
+    <view class="card group">
+      <view class="line"><text>检查频率</text><view class="choices">
+        <button bindtap="change" data-revision="{{revision}}" data-key="frequency" data-value="weekly" class="{{form.frequency==='weekly'?'on':''}}">每周</button>
+        <button bindtap="change" data-revision="{{revision}}" data-key="frequency" data-value="daily" class="{{form.frequency==='daily'?'on':''}}">每天</button>
+      </view></view>
+      <view class="line">
+        <view>运行时间</view>
+        <view class="row gap">
+          <picker wx:if="{{form.frequency==='weekly'}}" range="{{week}}" value="{{form.checkDay - 1}}" data-key="checkDay" data-revision="{{revision}}" bindchange="change">
+            <view class="chip">{{week[form.checkDay - 1]}}　›</view>
+          </picker>
+          <picker mode="time" value="{{form.checkTime}}" data-key="checkTime" data-revision="{{revision}}" bindchange="change">
+            <view class="chip">{{form.checkTime}}　›</view>
+          </picker>
+        </view>
+      </view>
+      <view class="line">
+        <view>目标活动日期</view>
+        <picker wx:if="{{form.frequency==='weekly'}}" range="{{week}}" value="{{form.targetDay - 1}}" data-key="targetDay" data-revision="{{revision}}" bindchange="change">
+          <view class="chip">{{week[form.targetDay - 1]}}　›</view>
+        </picker>
+        <text wx:else>检查当天</text>
+      </view>
+      <view wx:if="{{!publishing && !bound.time}}" class="line">
+        <view>目标时段</view>
+        <view class="row gap">
+          <picker mode="time" value="{{form.from}}" data-key="from" data-revision="{{revision}}" bindchange="change"><view class="chip">{{form.from}}</view></picker>
+          <text class="note">至</text>
+          <picker mode="time" value="{{form.to}}" data-key="to" data-revision="{{revision}}" bindchange="change"><view class="chip">{{form.to}}</view></picker>
+        </view>
+      </view>
+    </view>
+    <template is="timing" data="{{next:timing.next, target:timing.target}}"/>
+
+    <block wx:if="{{!publishing}}">
+      <view class="section-head">查找哪些活动？</view>
+      <view class="note intro">{{form.op==='join' ? '报名需指定类别和区域，自动排除冲突。' : '类别或关键词至少填一项。'}}</view>
+      <view class="card group">
+        <view class="line" wx:if="{{!bound.keyword}}">
+          <text>关键词</text>
+          <input class="grow" value="{{form.keyword}}" maxlength="40" placeholder="例如 篮球" data-key="keyword" data-revision="{{revision}}" bindinput="change"/>
+        </view>
+        <picker range="{{categoryList}}" value="{{categoryIndex}}" data-key="category" data-revision="{{revision}}" bindchange="change">
+          <view class="line"><view>活动类别</view><view class="blue">{{form.category || '不限类别'}}　›</view></view>
+        </picker>
+        <picker wx:if="{{!bound.area}}" range="{{areaList}}" value="{{areaIndex}}" data-key="area" data-revision="{{revision}}" bindchange="change">
+          <view class="line"><view>公开区域</view><view class="blue">{{form.area || '不限区域'}}　›</view></view>
+        </picker>
+        <view wx:if="{{!bound.size}}" class="line">
+          <view class="grow">名额上限<view class="time">人数范围</view></view>
+          <input class="num" type="number" maxlength="3" value="{{form.min || ''}}" placeholder="不限" data-key="min" data-revision="{{revision}}" bindinput="change"/>
+          <text class="note">至</text>
+          <input class="num" type="number" maxlength="3" value="{{form.max || ''}}" placeholder="不限" data-key="max" data-revision="{{revision}}" bindinput="change"/>
+          <text>人</text>
+        </view>
+        <view class="line">
+          <text>指定岗位</text>
+          <input class="grow" value="{{form.role}}" maxlength="24" placeholder="{{form.op==='join'?'留空仅限无岗位活动':'不限岗位'}}" data-key="role" data-revision="{{revision}}" bindinput="change"/>
+        </view>
+        <view class="line" wx:if="{{form.op!=='join'}}">
+          <text>日程冲突</text><view class="choices">
+            <button bindtap="change" data-revision="{{revision}}" data-key="conflict" data-value="exclude" class="{{form.conflict==='exclude'?'on':''}}">排除</button>
+            <button bindtap="change" data-revision="{{revision}}" data-key="conflict" data-value="show" class="{{form.conflict==='show'?'on':''}}">仍显示</button>
+          </view>
+        </view>
+        <view class="label">{{form.op==='join' ? '允许办理的报名方式' : '报名方式筛选'}}</view>
+        <view class="choices across">
+          <button wx:for="{{expectations}}" wx:key="id" bindtap="change" data-revision="{{revision}}" data-key="expected"
+            data-value="{{item.id}}" class="{{form.expected===item.id?'on':''}}">{{item.name}}</button>
+        </view>
+      </view>
+    </block>
+
+    <block wx:if="{{writing}}">
+      <view class="section-head">自动操作授权</view>
+      <view class="note intro">按目标活动日期授权，最多连续 7 天。每轮最多操作一次，本圈各任务每天共用 5 次。</view>
+      <view class="card group">
+        <view class="line"><view>从</view>
+          <picker mode="date" value="{{form.writeFrom}}" start="{{today}}" data-key="writeFrom" data-revision="{{revision}}" bindchange="change">
+            <view class="chip">{{form.writeFrom}}　›</view>
+          </picker>
+        </view>
+        <view class="line"><view>至</view>
+          <picker mode="date" value="{{form.writeTo}}" start="{{form.writeFrom}}" data-key="writeTo" data-revision="{{revision}}" bindchange="change">
+            <view class="chip">{{form.writeTo}}　›</view>
+          </picker>
+        </view>
+        <picker range="{{limits}}" value="{{form.limit - 1}}" data-key="limit" data-revision="{{revision}}" bindchange="change">
+          <view class="line"><view>本任务累计最多</view><view class="blue">{{form.limit}} 次　›</view></view>
+        </picker>
+        <button wx:if="{{!publishing}}" bindtap="change" data-key="monitorMore" data-revision="{{revision}}"
+          class="line choice {{monitorMore?'chosen':''}}" aria-role="checkbox" aria-checked="{{monitorMore}}">
+          <view class="grow">授权到期后继续只读监测</view>
+          <view class="box">{{monitorMore?'✓':''}}</view>
+        </button>
+      </view>
+    </block>
+    <view class="section-head">监测与提醒</view>
+    <view class="card group">
+      <view class="line" wx:if="{{!writing || monitorMore}}">
+        <view>监测至</view>
+        <view class="row gap">
+          <picker mode="date" value="{{form.until || form.writeTo}}" start="{{writing ? form.writeTo : today}}" data-key="until" data-revision="{{revision}}" bindchange="change">
+            <view class="chip">{{form.until || '长期'}}　›</view>
+          </picker>
+          <button wx:if="{{form.until}}" class="small" bindtap="change" data-key="forever" data-revision="{{revision}}">改为长期</button>
+        </view>
+      </view>
+      <view class="line" wx:else><view>监测至</view><text>{{form.writeTo}}　随授权结束</text></view>
+      <view class="line" wx:if="{{!bound.notify}}">
+        <view>提醒方式</view><view class="choices">
+          <button disabled="{{silent}}" bindtap="change" data-key="notify" data-revision="{{revision}}" data-value="task" class="{{form.notify==='task'?'on':''}}">任务内提示</button>
+          <button bindtap="change" data-key="notify" data-revision="{{revision}}" data-value="silent" class="{{form.notify==='silent'?'on':''}}">仅记录</button>
+        </view>
+      </view>
+      <view class="line">
+        <view>静默时段</view><view class="row gap">
+          <picker mode="time" value="{{form.quietStart}}" data-key="quietStart" data-revision="{{revision}}" bindchange="change"><view class="chip">{{form.quietStart}}</view></picker>
+          <text class="note">至</text>
+          <picker mode="time" value="{{form.quietEnd}}" data-key="quietEnd" data-revision="{{revision}}" bindchange="change"><view class="chip">{{form.quietEnd}}</view></picker>
+        </view>
+      </view>
+      <view class="note policy">静默时段不提醒、不自动写入，错过后不补做。可随时暂停或永久停止。</view>
+    </view>
+    <view class="dock">
+      <view wx:if="{{problem}}" class="warn">{{problem}}</view>
+      <view wx:else class="note">预览不会创建任务，也不会操作活动。</view>
+      <button class="primary wide" bindtap="review" data-revision="{{revision}}" loading="{{busy}}" disabled="{{busy || halted || (publishing && !template)}}">预览下一轮</button>
+    </view>
+  </block>
+
+  <block wx:elif="{{mode==='preview'}}">
+    <view class="headline break">{{preview.title}}</view>
+    <view class="note intro">预览有效至 {{preview.until}}</view>
+    <template is="timing" data="{{next:preview.next, target:preview.target}}"/>
+    <view class="section-head">请核对条件与期限</view>
+    <view class="card group">
+      <view class="fact break" wx:for="{{preview.lines}}" wx:key="*this">{{item}}</view>
+    </view>
+    <view class="section-head">当前预览</view>
+    <template is="matches" data="{{items:preview.items, revision:revision}}"/>
+    <view class="note" wx:if="{{!preview.items.length}}">{{publishing ? '将按核准模板安排发布。' : '暂无匹配活动。检查时将读取最新活动与本人日程。'}}</view>
+    <view class="demo-note pad">本机运行，创建后按下次检查时间安排。{{writing ? '仅在计划时点起 10 分钟内自动操作，每轮最多一次。' : '本任务只查找，不自动写入。'}}</view>
+    <view class="dock">
+      <view class="actions">
+        <button class="edit-btn" bindtap="edit" data-revision="{{revision}}" disabled="{{busy}}">返回修改</button>
+        <button class="primary" bindtap="create" data-id="{{preview.id}}" data-revision="{{revision}}"
+          loading="{{busy}}" disabled="{{busy || halted || (writing && !!pendingId)}}">{{writing ? '核对授权并创建' : '确认创建只读任务'}}</button>
+      </view>
+    </view>
+  </block>
+
+  <block wx:elif="{{mode==='detail'}}">
+    <view class="between gap">
+      <view class="title grow break">{{task.title}}</view>
+      <text class="pill {{task.status}}">{{task.statusLabel}}</text>
+    </view>
+    <view class="summary break">{{task.summary}}</view>
+    <view wx:if="{{task.attention}}" class="demo-note stop break">{{task.attention}}</view>
+    <template wx:if="{{task.next || task.target}}" is="timing" data="{{next:task.next, target:task.target}}"/>
+    <view class="note" wx:if="{{task.upcoming}}">下轮操作　{{task.upcoming}}</view>
+    <view class="demo-note stop" wx:if="{{task.status==='pending'}}">
+      业务结果待核对。请先前往原页面查证，助手不会自动重试。
+      <button class="small" data-revision="{{revision}}" bindtap="original">{{task.op==='publish'?'查看我的发布':task.op==='join'?'查看我的日程':'前往广场查看收藏'}}　›</button>
+    </view>
+    <view class="actions manage" wx:if="{{controls.length}}">
+      <button wx:for="{{controls}}" wx:key="id" data-id="{{task.id}}" data-version="{{task.version}}" data-revision="{{revision}}"
+        data-command="{{item.id}}" class="small {{item.id==='cancel'?'danger':''}}" disabled="{{busy || (halted && item.id==='resume')}}" bindtap="control">{{item.name}}</button>
+    </view>
+    <picker wx:if="{{canPause}}" mode="date" value="{{tomorrow}}" start="{{tomorrow}}" disabled="{{busy}}" bindchange="control"
+      data-command="pause" data-timed="{{true}}" data-id="{{task.id}}" data-version="{{task.version}}" data-revision="{{revision}}">
+      <view class="pause">暂停至指定日期　›</view>
+    </picker>
+    <view class="tabs">
+      <button wx:for="{{tabs}}" wx:key="*this" class="tab {{tab===index?'selected':''}}" data-index="{{index}}" data-revision="{{revision}}" bindtap="switchTab">{{item}}</button>
+    </view>
+    <block wx:if="{{tab===0}}">
+      <view class="card group">
+        <view class="fact break" wx:for="{{task.settings}}" wx:key="*this">{{item}}</view>
+      </view>
+      <view class="section-head" wx:if="{{task.items.length}}">关联活动</view>
+      <template is="matches" data="{{items:task.items, revision:revision}}"/>
+    </block>
+    <block wx:else>
+      <view class="card group" wx:if="{{task.logs.length}}">
+        <view class="record" wx:for="{{task.logs}}" wx:key="id">
+          <view class="time">{{item.at}}</view>
+          <view class="blue strong break">{{item.reason}}</view>
+          <view class="break">{{item.result}}</view>
+          <view class="note" wx:if="{{item.scheduled}}">计划时间　{{item.scheduled}}</view>
+          <view class="time" wx:if="{{item.grantVersion}}">授权版本　V{{item.grantVersion}}</view>
+          <view class="time break" wx:if="{{item.requestId}}">请求号　{{item.requestId}}</view>
+          <button wx:if="{{item.receiptId}}" class="small" data-revision="{{revision}}" data-id="{{item.id}}" bindtap="original">查看回执对应的活动　›</button>
+        </view>
+      </view>
+      <view wx:else class="card note">还没有运行记录。检查后可在这里核对原因和结果。</view>
+    </block>
+    <button class="wide" bindtap="reload" loading="{{busy}}" disabled="{{busy}}">检查最新进度</button>
+    <view class="time policy break">任务编号　{{task.id}}</view>
+  </block>
+</view>

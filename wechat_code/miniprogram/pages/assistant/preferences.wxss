@@ -1,0 +1,10 @@
+@import "./common.wxss";
+.preferences { padding-bottom: calc(80rpx + env(safe-area-inset-bottom)); }
+.head { margin: 0 6rpx; }
+.intro { margin: 12rpx 6rpx 28rpx; color: #42617c; font-size: 27rpx; }
+.hint { margin-top: 12rpx; }
+.value { margin: 22rpx 0 8rpx; font-size: 33rpx; color: #2154a0; font-weight: 650; }
+.controls { margin-top: 22rpx; }
+.options { margin-top: 24rpx; padding-top: 20rpx; border-top: 1rpx solid #edf1f6; }
+.choices { display: flex; flex-wrap: wrap; gap: 14rpx; margin-top: 16rpx; }
+.preferences .small { margin: 0; width: auto; padding: 15rpx 24rpx; font-size: 26rpx; border-radius: 18rpx; }

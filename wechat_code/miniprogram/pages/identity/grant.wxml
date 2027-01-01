@@ -3,15 +3,31 @@
   <view class="note">限本圈内代发通知，不含代确认、查看认证材料等权限。</view>
   <view class="card pad">
     <view class="title">选择代发人</view>
-    <input class="pad" placeholder="粘贴对方的用户编号" value="{{agentId}}" bindinput="input"/>
-    <view class="note pad">请对方在“我的”中复制编号。{{demo?'演示可用 u02 或 u04（青禾校园）。':''}}</view>
-    <picker range="{{days}}" value="{{day}}" bindchange="change"><view class="line"><text>授权期限</text><text>{{days[day]}}　›</text></view></picker>
-    <button class="primary pad" bindtap="save" disabled="{{busy||!agentId}}">确认授权</button>
+    <input class="pad" placeholder="粘贴对方的用户编号" data-key="agentId" value="{{agentId}}" bindinput="input"/>
+    <view class="note pad">请另一位本圈正式成员在“我的”中复制编号。</view>
+    <block wx:if="{{demo}}">
+      <picker range="{{kinds}}" value="{{kind}}" data-key="kind" bindchange="change">
+        <view class="line"><text>事项类型</text><text>{{kinds[kind]}}　›</text></view>
+      </picker>
+      <view class="label">事项标题</view>
+      <input placeholder="请填写指定标题，最多 40 字" maxlength="40" data-key="title" value="{{title}}" bindinput="input"/>
+      <view class="note pad">请勿在标题填写具体集合点。代发人只能按照指定类型和标题发布一次，已发布事项始终由你管理。</view>
+      <view class="note pad">新授权会覆盖该代发人的旧版全范围授权和同一事项尚未使用的授权。</view>
+    </block>
+    <picker range="{{days}}" value="{{day}}" data-key="day" bindchange="change"><view class="line"><text>授权期限</text><text>{{days[day]}}　›</text></view></picker>
+    <button class="primary pad" bindtap="save" disabled="{{busy||!agentId||(demo && !title)}}">确认授权</button>
   </view>
-  <view class="title">生效中（{{items.length}}）</view>
+  <view class="title">有效期内（{{items.length}}）</view>
   <view wx:if="{{!items.length}}" class="empty">暂无有效的代发授权</view>
   <view class="card pad between gap" wx:for="{{items}}" wx:key="grantId">
-    <view class="grow break">{{item.agentId}}<view class="note">{{item.end}} 到期</view></view>
+    <view class="grow break">{{item.agentId}}
+      <block wx:if="{{demo && item.kind}}">
+        <text class="pill">{{item.used?'已代发':'待代发'}}</text>
+        <view class="pad">{{item.kind==='help'?'临时求助':'定时活动'}} · {{item.title}}</view>
+      </block>
+      <view wx:elif="{{demo}}" class="note">旧版全范围授权</view>
+      <view class="note">{{item.end}} 到期</view>
+    </view>
     <button class="danger small" disabled="{{busy}}" data-id="{{item.grantId}}" data-agent="{{item.agentId}}" bindtap="save">撤销</button>
   </view>
 </view>

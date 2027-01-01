@@ -1,0 +1,5 @@
+.pick { padding: 14rpx 20rpx; font-size: 27rpx; }
+.line input { width: 156rpx; text-align: center; }
+.position { padding: 22rpx 0; border-bottom: 1rpx solid #edf1f6; }
+.position:last-child { border: 0; padding-bottom: 0; }
+switch { transform: scale(.85); transform-origin: right center; }

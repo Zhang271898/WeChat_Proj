@@ -1,0 +1,215 @@
+<include src="./header.wxml"/>
+<view class="wrap holding {{activity ? 'creating' : ''}}" wx:if="{{ready && scope.active}}">
+  <view class="local between gap">
+    <text class="grow">本机运行，打开小程序时检查</text>
+    <button wx:if="{{activity || host}}" class="small" bindtap="all" disabled="{{busy}}">全部托管</button>
+  </view>
+  <view class="demo-note stop-note" wx:if="{{halted}}">
+    已暂停全部自动执行。开启或恢复托管前，请先到授权管理解除暂停。
+    <button class="small" bindtap="go" data-page="grants">授权管理</button>
+  </view>
+  <view class="demo-note stop-note" wx:if="{{!host && pendingId}}">
+    另有托管任务的业务结果待核对，完成核对后才能新建。
+    <button class="small" bindtap="go" data-page="hosting" data-id="{{pendingId}}">查看待核对任务</button>
+  </view>
+
+  <block wx:if="{{!host && !activity}}">
+    <view class="banner overview">
+      <view class="dial" aria-hidden="true"><view class="dial-line"></view><view class="dial-dot"></view></view>
+      <view class="headline">我的活动托管</view>
+      <view class="deck">跟踪报名、确认和岗位变化。<view>是否对外发信，由你逐项决定。</view></view>
+      <view class="budget">本圈今日外发　{{todayUsed}} / 5 次</view>
+    </view>
+    <view class="section-head between gap"><text>全部任务 · {{hosts.length}}</text><text class="note">含已结束任务</text></view>
+    <view class="card group" wx:if="{{hosts.length}}">
+      <button class="select-row line" wx:for="{{hosts}}" wx:key="id" data-list="hosts" data-id="{{item.id}}"
+        data-version="{{item.version}}" bindtap="choose" disabled="{{busy}}">
+        <view class="grow">
+          <view class="between gap">
+            <view class="grow break">{{item.title}}</view><text class="badge {{item.status}}">{{item.statusLabel}}</text>
+          </view>
+          <view class="note summary break">{{item.summary}}</view>
+          <view class="time summary break" wx:if="{{item.next && item.next!==item.summary}}">{{item.next}}</view>
+        </view>
+        <text class="arrow">›</text>
+      </button>
+    </view>
+    <view wx:else class="note">暂时没有托管任务。选择自己发起的活动就能开始。</view>
+    <view class="between section-head gap"><text>可选活动</text><button class="small" bindtap="schedule">我的日程　›</button></view>
+    <view class="card group" wx:if="{{activities.length}}">
+      <button class="select-row line" wx:for="{{activities}}" wx:key="id" data-list="activities"
+        data-id="{{item.id}}" data-version="{{item.version}}" bindtap="choose" disabled="{{busy}}">
+        <view class="grow">
+          <view class="break">{{item.title}}</view>
+          <view class="note summary">{{item.when}}</view>
+          <view class="note break">{{item.summary}}</view>
+        </view>
+        <view class="pill">选择　›</view>
+      </button>
+    </view>
+    <view class="card note" wx:else>当前没有其他可选活动。可在“我的日程”核对本圈由你负责的定时活动。</view>
+    <view class="note policy">关闭小程序后无法保证按时运行。重新打开时只检查当前状态，不补发过时消息。</view>
+  </block>
+
+  <block wx:elif="{{activity}}">
+    <view class="banner creating-banner">
+      <view class="eyebrow">新建托管　·　活动 V{{activity.version}}</view>
+      <view class="title break">{{activity.title}}</view>
+      <view>{{activity.when}}</view>
+      <view class="deck break">{{activity.summary}}</view>
+    </view>
+    <view wx:if="{{resetHint}}" class="demo-note stop-note">{{resetHint}}</view>
+    <view class="card group">
+      <view wx:for="{{facts}}" wx:key="*this" class="fact break">{{item}}</view>
+      <button class="link between" wx:for="{{activity.links}}" wx:key="url" bindtap="visit"
+        data-id="{{activity.id}}" data-version="{{activity.version}}" data-index="{{index}}">
+        <text class="grow break">{{item.label}}</text><text>›</text>
+      </button>
+    </view>
+    <view class="section-head">允许助手做什么？</view>
+    <view class="note intro">不选也可以创建，只跟踪变化。未授权的动作不会执行。</view>
+    <view class="card group">
+      <button wx:for="{{optionsView}}" wx:key="key" class="select-row line {{item.on ? 'on' : ''}}"
+        data-id="{{activity.id}}" data-version="{{activity.version}}" data-type="permission" data-key="{{item.key}}"
+        aria-role="checkbox" aria-checked="{{item.on}}" disabled="{{busy || item.disabled}}" bindtap="change">
+        <view class="grow">
+          <view>{{item.name}}</view>
+          <view class="note summary">{{item.hint}}</view>
+        </view>
+        <view class="check">{{item.on ? '✓' : ''}}</view>
+      </button>
+    </view>
+    <block wx:if="{{form.options.suggest}}">
+      <view class="section-head">选择一个合办对象</view>
+      <view class="card group">
+        <button wx:for="{{activity.candidates}}" wx:key="id" class="select-row line {{form.partnerId===item.id ? 'on' : ''}}"
+          bindtap="change" data-id="{{activity.id}}" data-version="{{activity.version}}" data-type="partner" data-key="{{item.id}}"
+          aria-role="radio" aria-checked="{{form.partnerId===item.id}}" disabled="{{busy}}">
+          <view class="grow">
+            <view class="break">候选 {{index + 1}} · {{item.title}}</view>
+            <view class="note summary break">{{item.detail}}</view>
+          </view>
+          <view class="check round">{{form.partnerId===item.id ? '✓' : ''}}</view>
+        </button>
+      </view>
+    </block>
+
+    <view class="section-head between"><text>检查时点</text><text class="note">北京时间</text></view>
+    <view class="note intro">活动变化时也会检查。打开小程序时，计划时点已过 10 分钟就不补发。</view>
+    <view class="card group">
+      <button wx:for="{{checks}}" wx:key="id" class="select-row line {{item.on ? 'on' : ''}}" data-type="point"
+        data-id="{{activity.id}}" data-version="{{activity.version}}" data-key="{{item.id}}" bindtap="change"
+        aria-role="checkbox" aria-checked="{{item.on}}" disabled="{{busy || !item.available}}">
+        <view class="grow">
+          <view>{{item.label}}</view>
+          <view class="note summary">{{item.when}}{{form.options.remind && item.available && !item.remindable ? ' · 仅检查，不发信' : ''}}</view>
+        </view>
+        <view wx:if="{{item.available}}" class="check">{{item.on ? '✓' : ''}}</view>
+        <text wx:else class="time">已错过</text>
+      </button>
+    </view>
+
+    <view class="section-head">何时停止？</view>
+    <view class="card group">
+      <button wx:for="{{activity.stopChoices}}" wx:key="id" class="select-row line {{form.stop===item.id ? 'on' : ''}}"
+        data-id="{{activity.id}}" data-version="{{activity.version}}" data-type="stop" data-key="{{item.id}}"
+        bindtap="change" aria-role="radio" aria-checked="{{form.stop===item.id}}" disabled="{{busy}}">
+        <view class="grow">{{item.label}}</view>
+        <view class="check round">{{form.stop===item.id ? '✓' : ''}}</view>
+      </button>
+    </view>
+    <block wx:if="{{external || form.options.self}}">
+      <view class="section-head">{{external ? '外发限制' : '提醒设置'}}</view>
+      <view class="card group">
+        <picker wx:if="{{external}}" range="{{limits}}" value="{{form.limit - 1}}" bindchange="change" data-type="limit"
+          data-id="{{activity.id}}" data-version="{{activity.version}}" disabled="{{busy}}">
+          <view class="line"><view>本任务最多外发</view><view class="blue">{{form.limit}} 次　›</view></view>
+        </picker>
+        <view class="between quiet gap">
+          <view>静默时段</view>
+          <view class="row gap">
+            <picker mode="time" value="{{form.quietStart}}" bindchange="change" data-type="quietStart"
+              data-id="{{activity.id}}" data-version="{{activity.version}}" disabled="{{busy}}">
+              <view class="clock">{{form.quietStart}}</view>
+            </picker>
+            <text class="note">至</text>
+            <picker mode="time" value="{{form.quietEnd}}" bindchange="change" data-type="quietEnd"
+              data-id="{{activity.id}}" data-version="{{activity.version}}" disabled="{{busy}}">
+              <view class="clock">{{form.quietEnd}}</view>
+            </picker>
+          </view>
+        </view>
+        <view class="note policy">静默时段按北京时间计算。<text wx:if="{{external}}">外发授权限 7 天内、报名截止前。本圈今日已外发 {{todayUsed}} / 5 次，各任务共享每日上限。</text></view>
+      </view>
+    </block>
+    <view class="dock">
+      <view class="note" wx:if="{{!problem}}">{{selection}}</view>
+      <view class="warn" wx:else>{{problem}}</view>
+      <button class="primary" bindtap="create" data-id="{{activity.id}}" data-version="{{activity.version}}"
+        disabled="{{busy || halted || !!pendingId || !!problem}}" loading="{{busy}}">{{external ? '核对授权并创建' : '确认创建托管'}}</button>
+    </view>
+  </block>
+
+  <block wx:else>
+    <view class="banner monitoring">
+      <view class="between gap">
+        <text class="eyebrow">托管任务 · V{{host.version}}</text>
+        <text class="badge {{host.status}}">{{host.statusLabel}}</text>
+      </view>
+      <view class="title break">{{host.title}}</view>
+      <view class="deck break">{{host.summary}}</view>
+      <view class="next break" wx:if="{{host.next && host.next!==host.summary}}">{{host.next}}</view>
+    </view>
+    <view wx:if="{{host.status==='pending'}}" class="demo-note stop-note">业务结果待核对。请到原页面查证后再点“已人工核对”，不会重复发信。</view>
+    <view class="actions manage" wx:if="{{controls.length}}">
+      <button wx:for="{{controls}}" wx:key="id" data-command="{{item.id}}" data-id="{{host.id}}" data-version="{{host.version}}"
+        class="small {{item.id==='cancel' ? 'danger' : item.id==='checked' || item.id==='resume' ? 'primary' : ''}}"
+        disabled="{{busy || (item.id==='resume' && halted)}}" bindtap="control">{{item.name}}</button>
+    </view>
+    <view class="tabs">
+      <button wx:for="{{tabs}}" wx:key="*this" class="tab {{tab===index?'selected':''}}" data-index="{{index}}"
+        data-id="{{host.id}}" data-version="{{host.version}}" bindtap="showTab">{{item}}</button>
+    </view>
+    <block wx:if="{{tab===0}}">
+      <view class="card group">
+        <view class="fact break" wx:for="{{facts}}" wx:key="*this">{{item}}</view>
+      </view>
+      <view class="section-head">授权与检查安排</view>
+      <view class="card group">
+        <view class="fact break" wx:for="{{host.settings}}" wx:key="*this">{{item}}</view>
+      </view>
+    </block>
+    <block wx:elif="{{tab===1}}">
+      <view class="card timeline" wx:if="{{host.logs.length}}">
+        <view wx:for="{{host.logs}}" wx:key="id" class="entry">
+          <view class="time">{{item.at}}</view>
+          <view class="reason break">{{item.reason}}</view>
+          <view class="outcome break">{{item.result}}</view>
+          <view class="note break" wx:if="{{item.basis}}">{{item.basis}}</view>
+          <view class="time break" wx:if="{{item.requestId}}">业务单号　{{item.requestId}}</view>
+          <view class="time break" wx:if="{{item.receiptId}}">业务回执　{{item.receiptId}}</view>
+        </view>
+      </view>
+      <view class="card note" wx:else>暂无执行记录。触发检查后可在这里核对原因和结果。</view>
+    </block>
+    <block wx:else>
+      <view class="card" wx:if="{{host.report}}">
+        <view class="between gap">
+          <view class="grow title break">{{host.report.title}}</view>
+          <text class="tag" wx:if="{{host.report.closed}}">V{{host.report.version}}</text>
+        </view>
+        <view class="note" wx:if="{{host.report.generated}}">生成于 {{host.report.generated}}</view>
+        <view class="fact break" wx:for="{{host.report.lines}}" wx:key="*this">{{item}}</view>
+      </view>
+      <view class="card note" wx:else>本次托管已停止。活动核验并结案后，可返回“全部托管”选择原场生成复盘。</view>
+    </block>
+    <view class="card group" wx:if="{{host.links.length}}">
+      <button class="link between" wx:for="{{host.links}}" wx:key="url" bindtap="visit"
+        data-id="{{host.id}}" data-version="{{host.version}}" data-index="{{index}}">
+        <text class="grow break">{{item.label}}</text><text>›</text>
+      </button>
+    </view>
+    <button class="refresh" bindtap="reload" loading="{{busy}}" disabled="{{busy}}">重新检查</button>
+    <view class="note policy break">任务编号　{{host.id}}</view>
+  </block>
+</view>

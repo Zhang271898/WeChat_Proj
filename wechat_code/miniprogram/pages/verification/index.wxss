@@ -1,0 +1,18 @@
+.heading {
+  font-size: 35rpx;
+  margin: 10rpx 0 20rpx;
+}
+.explain {
+  margin-top: 20rpx;
+  padding: 20rpx 24rpx;
+  background: #f5f8fc;
+  border-radius: 16rpx;
+  font-size: 27rpx;
+  white-space: pre-wrap;
+}
+.tag, .pill {
+  flex-shrink: 0;
+}
+.card button.acknowledge {
+  width: 100%;
+}

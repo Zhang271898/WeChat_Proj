@@ -1,0 +1,26 @@
+@import "./common.wxss";
+.grant-summary {
+  background: linear-gradient(145deg, #e5f0ff, #fff 68%);
+}
+.grant-count {
+  color: #215dd7;
+  font-size: 36rpx;
+  font-weight: 700;
+}
+.grant-target {
+  background: #f3f7ff;
+  padding: 15rpx 20rpx;
+  border-radius: 18rpx;
+  margin: 18rpx 0;
+}
+.grant-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 14rpx;
+  padding: 6rpx 0;
+  font-size: 26rpx;
+}
+.grant-row > text:first-child {
+  color: #647893;
+  flex-shrink: 0;
+}

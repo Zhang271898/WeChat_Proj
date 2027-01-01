@@ -49,7 +49,7 @@
       <block wx:if="{{expanded===item.key}}">
         <view class="info break">
           <view wx:if="{{item.place}}">地点　{{item.place}}</view>
-          <view wx:if="{{item.checked}}">发起人核验　{{item.checked}}</view>
+          <view wx:if="{{item.checked}}">核验时间　{{item.checked}}</view>
           <view>结案　{{item.closed}}</view>
           <view wx:if="{{item.outcome}}">结果　{{item.outcome}}</view>
           <view wx:if="{{!practice && item.canViewEvent}}" class="blue see" catchtap="openActivity" data-id="{{item.id}}" data-url="{{item.link}}">查看活动详情　›</view>
@@ -92,7 +92,7 @@
     </view>
     <view class="card blank" wx:if="{{!rows.length}}">
       <view class="title">{{review?(filter?'暂无已处理申诉':'暂无待复核申诉'):filter===3?'暂无申诉':total?'没有符合条件的记录':'还没有履约记录'}}</view>
-      <view class="note" wx:if="{{!review && !total && filter===0}}">参加或发起活动后，等发起人核验并结案，记录就会出现在这里。</view>
+      <view class="note" wx:if="{{!review && !total && filter===0}}">参加或发起活动后，完成到场核验并结案，记录就会出现在这里。</view>
       <button class="small pad" wx:if="{{!review && !total && filter===0}}" data-url="{{board}}" catchtap="openService">去看看活动　›</button>
     </view>
   </block>

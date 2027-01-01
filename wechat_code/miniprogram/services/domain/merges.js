@@ -4,7 +4,10 @@ const { check, open, formal, terms, match, reasons } = require('./mergeMatch')
 const { combinations } = require('./mergeGroups')
 const { benefit, eligible, rank } = require('./mergeBenefit')
 const { assess } = require('./mergeRisk')
+const feedback = require('./feedback')
 const { conflict } = require('./events')
+const positions = require('./positions')
+const { publicText, readVenue } = require('./location')
 const {
   DAY,
   negotiating,
@@ -36,14 +39,16 @@ function display(s, orgId, uid) {
   const p = s.profiles.find((u) => u.userId === uid)
   return p && !s.hidden.some((h) => h.orgId === orgId && h.userId === uid) ? p.name : '同圈成员'
 }
+// 合办页只展示圈内场地或区域。需要查看集合点时走原场或新场的实时资格校验。
+const label = (n) => publicText(n, n.venue) || n.area
 const source = (n) => ({
   noticeId: n.id,
-  title: n.title,
+  title: publicText(n, n.title),
   ownerId: n.ownerId,
   start: n.start,
   end: n.end,
   area: n.area,
-  place: n.place,
+  place: label(n),
   minimum: n.minimum,
   capacity: n.capacity,
 })
@@ -86,7 +91,8 @@ function claim(ctx, m, src) {
   }
 }
 function repeated(s, list, manual = false) {
-  return s.merges.some((m) => {
+  if (manual && feedback.blocked(s, list)) return true
+  return (s.merges || []).some((m) => {
     if (m.orgId !== list[0].orgId) return false
     if (committed(m) && overlaps(m, list)) return true
     if (manual && untouched(m)) return false
@@ -115,12 +121,14 @@ function candidates(s, base, now) {
     if (!plan || repeated(s, list, true)) continue
     const existing = s.merges.find((m) => untouched(m) && sameSources(m, list))
     // 候选只返回类别、人数与地点等摘要，协商开始前不传递姓名或原始标题。
+    const summary = reasons(list, plan)
     items.push({
       noticeId: n.id,
+      version: n.version,
       recommendationId: existing ? existing.id : '',
-      title: n.category + ' · ' + n.place,
+      title: n.category + ' · ' + label(n),
       category: n.category,
-      place: n.place,
+      place: label(n),
       area: n.area,
       start: n.start,
       end: n.end,
@@ -129,7 +137,9 @@ function candidates(s, base, now) {
       minimum: plan.minimum,
       capacity: plan.capacity,
       deadline: n.deadline,
-      ...reasons(list, plan),
+      ...summary,
+      roles: summary.roles.map((r) => publicRole(n, r)),
+      reasons: summary.reasons.map((text) => publicText(n, text)),
       benefit: benefit(list, plan, plan.lower, entries),
     })
   }
@@ -155,6 +165,7 @@ function suggest(ctx, base) {
   )
   const plan = match(list)
   check(plan, '共同时间、地点、场地容量、资源或岗位要求不兼容')
+  check(!feedback.blocked(s, list), '有负责人已拒绝该组合，请选择其他活动')
   const pending = s.merges.find(
     (m) => m.recommendation && m.state === 'pending' && sameSources(m, list)
   )
@@ -182,6 +193,7 @@ function createSuggestion(ctx, list, plan, recommendation) {
     expiresAt: Math.min(now + DAY, ...list.map((n) => n.deadline)),
     category: base.category,
     area: base.area,
+    venue: list.every((n) => n.venue === base.venue) ? base.venue || '' : '',
     place: base.place,
     sources: list.map((n) => ({ ...source(n), terms: terms(n) })),
     ruleVersion: rule(s, orgId).ruleVersion,
@@ -194,8 +206,43 @@ function createSuggestion(ctx, list, plan, recommendation) {
   }
   if (recommendation) m.recommendation = recommendation
   for (const n of list) m.consents[n.ownerId] = 'pending'
+  if (!s.merges) s.merges = []
   s.merges.unshift(m)
   return m
+}
+function supersede(s, m, now, reason = 'regrouped') {
+  m.state = 'invalid'
+  m.invalidReason = reason
+  m.result = reason === 'flex'
+    ? '双方已有灵活合办建议，此建议已关闭，原场不变。'
+    : '系统已重新评估组合，此建议已关闭，原场不变。'
+  m.endedAt = now
+  for (const mail of s.messages)
+    if (mail.orgId === m.orgId && mail.eventKey === 'recommend:' + m.id && !mail.readAt)
+      mail.readAt = now
+}
+// 仅接收在本次写事务中从双方偏好重新算出的候选，不接收客户端传入的时间、岗位或场馆。
+function proposeFlex(ctx, option) {
+  const { state: s, userId, orgId, now, services } = ctx
+  const { base, peer, plan, area, venue } = option
+  const list = [base, peer]
+  check(option.kind === 'merge' && plan && base.category === peer.category &&
+    base.ownerId === userId && peer.ownerId !== userId && rule(s, orgId).allowMerge &&
+    list.every((n) => n.orgId === orgId && open(s, n, now) && n.flex && n.flex.enabled),
+    '请重新核对双方协作设置')
+  check(!repeated(s, list, true), '此组合已拒绝、已在协商或没有新需求')
+  for (const old of s.merges || [])
+    if (untouched(old) && sameSources(old, list)) supersede(s, old, now, 'flex')
+  const m = createSuggestion(ctx, list, plan)
+  m.flex = true
+  m.area = area
+  m.venue = venue
+  // 新方案使用独立的集合点。原活动的私有地点只用于过滤自由文本。
+  m.place = ''
+  m.priorPlaces = [...new Set(list.flatMap((n) => [n.place, ...(n.priorPlaces || [])]))]
+  for (const [i, n] of list.entries()) m.sources[i].flexVersion = n.flex.version
+  signal(services, m, [peer.ownerId], '收到灵活合办建议，请核对备选时间和场馆')
+  return { kind: 'merge', id: m.id }
 }
 function recommend(ctx, noticeId, rosterOnly = false) {
   const { state: s, now, orgId, services } = ctx
@@ -244,14 +291,7 @@ function recommend(ctx, noticeId, rosterOnly = false) {
         return
       if (oldGain && oldGain >= best.benefit.gain) return
     }
-    for (const m of replaced) {
-      m.state = 'invalid'
-      m.result = '系统已重新评估组合，此建议已关闭，原场不变。'
-      m.endedAt = now
-      for (const mail of s.messages)
-        if (mail.orgId === orgId && mail.eventKey === 'recommend:' + m.id && !mail.readAt)
-          mail.readAt = now
-    }
+    for (const m of replaced) supersede(s, m, now)
     if (existing) return
     found = [best]
   } else {
@@ -299,6 +339,13 @@ function proposal(ctx, m) {
   check(userId === m.createdBy, '只有建议发起人可以拟定方案')
   const title = typeof p.title === 'string' ? p.title.trim() : ''
   check(title && title.length <= 40, '合办活动名称限 1 至 40 字')
+  if (m.flex) {
+    const point = typeof p.place === 'string' ? p.place.trim() : ''
+    check(point && point.length <= 60 && point !== m.area, '请填写新场具体集合点，最多 60 字')
+    readVenue(m.venue, point, m)
+    m.place = point
+  }
+  check(publicText(m, title) === title, '请勿在合办活动名称填写具体集合点')
   check(owners(m).includes(p.hostId), '请选择参与协商的主办人')
   // 旧版请求没有明确同意降低门槛时，保留原先按各场合计的保守值。新版表单显式提交预填值。
   const minimum = p.minimum === undefined ? m.minimum : p.minimum
@@ -367,6 +414,7 @@ function review(ctx, m, src) {
   check(['agree', 'reject'].includes(p.decision), '请选择确认或拒绝')
   check(!m.approvals[userId], '你已确认过这版方案')
   if (p.decision === 'reject') {
+    feedback.record(ctx, m, p.reason)
     m.rejectedBy = userId
     close(services, m, 'rejected', '发起人未同意最终方案，原场不变。', ctx.now)
   } else {
@@ -381,10 +429,19 @@ function review(ctx, m, src) {
 }
 function visible(s, m, uid) {
   if (owners(m).includes(uid) || m.transfers[uid]) return true
-  if (m.recommendation && !m.config) return false
+  if ((m.recommendation || m.flex) && !m.config) return false
   // 新报名者可以参与进行中的建议，不能因事后报名看到之前的协商。
   if (m.audience) return m.audience.includes(uid)
   return negotiating(m) && pool(sources(s, m)).has(uid)
+}
+function publicRole(n, r) {
+  return { ...r, name: publicText(n, r.name), skill: publicText(n, r.skill) }
+}
+// 页面只需绑定原场、报名编号和岗位序号。内部仍按原始报名核对，兼容旧存档。
+function transferTicket(m, entries) {
+  return JSON.stringify(
+    entries.map(([id, entry, role]) => [id, entry, m.roles.findIndex((r) => r.name === role)])
+  )
 }
 function view(ctx, m, full) {
   const { state: s, userId: uid, orgId } = ctx
@@ -395,15 +452,21 @@ function view(ctx, m, full) {
   const data = tally(s, m, src)
   const stats = m.final || data.stats
   const mine = m.transfers[uid]
+  // 开始确认时意愿名单已固定。原场后续补报不改变历史身份，也不生成新的转场凭证。
+  const participant = m.audience ? m.audience.includes(uid) : data.people.has(uid)
+  const canTransfer = m.state === 'transferring' && data.people.has(uid)
   const ownSource = m.sources.find((x) => x.ownerId === uid)
-  const anonymous = m.recommendation && !m.mutual
+  const anonymous = (m.recommendation || m.flex) && !m.mutual
+  const show = (text) => publicText(m, text)
   // 预估与最终承诺分开。已确认的方案只按各方认定的最低人数计算。
   const target = cfg ? cfg.minimum : m.lower || m.minimum
-  const advice = organizer && negotiating(m) ? benefit(src, cfg || m, target, eligible(s)) : null
+  const advice = organizer && negotiating(m)
+    ? benefit(src, cfg || m, target, eligible(s, m.flex ? cfg || m : null)) : null
   const head = {
     id: m.id,
     orgId,
     state: m.state,
+    flex: !!m.flex,
     recommendation: m.recommendation || null,
     benefit: advice,
     coordinator: m.createdBy === uid,
@@ -411,13 +474,13 @@ function view(ctx, m, full) {
     legacy: m.state === 'activated' && !m.approvals,
     category: m.category,
     area: m.area,
-    place: m.place,
+    place: label(m),
     title: anonymous
-      ? ownSource.title + ' · 合办建议'
+      ? show(ownSource.title) + ' · 合办建议'
       : cfg
-        ? cfg.title
+        ? show(cfg.title)
         : m.sources
-            .map((x) => x.title)
+            .map((x) => show(x.title))
             .join(' + ')
             .slice(0, 40) + '（合办）',
     start: cfg ? cfg.start : m.start,
@@ -434,9 +497,9 @@ function view(ctx, m, full) {
     createdAt: m.createdAt,
     organizer,
     myConsent: m.consents[uid] || '',
-    participant: data.people.has(uid),
+    participant,
     newId: m.newId || '',
-    result: m.result || '',
+    result: show(m.result || ''),
     restored: m.restored || 0,
   }
   if (!full) return head
@@ -447,24 +510,34 @@ function view(ctx, m, full) {
   const blocked = m.state === 'transferring' ? data.hint : ''
   return {
     ...head,
+    // 只读助手不会推进到期事务。过期或来源有变时不能把旧方案当作有效建议。
+    current: active && ctx.now < m.expiresAt && valid(s, m, src),
+    myReason: m.feedback && m.feedback.userId === uid ? m.feedback.code : '',
     risk: advice ? assess(s, m, ctx.now, advice, stats) : null,
     lower: m.lower || m.minimum,
     venueLimit: m.venueLimit || 0,
     minMinutes: m.minMinutes || 1,
-    requires: m.requires || [],
-    provides: m.provides || [],
+    requires: (m.requires || []).map(show),
+    provides: (m.provides || []).map(show),
     ruleVersion: m.ruleVersion || (cfg && cfg.ruleVersion) || 0,
-    reasons: negotiating(m) ? reasons(src, { ...m, ...cfg, minimum: target }, !advice).reasons : [],
+    reasons: negotiating(m)
+      ? reasons(src, { ...m, ...cfg, minimum: target }, !advice).reasons.map(show)
+      : [],
     sources: m.sources.map((x) => {
       const n = src.find((y) => y.id === x.noticeId)
-      const { terms: privateTerms, ...info } = x
-      if (anonymous && x.ownerId !== uid) {
-        info.title = '同圈相似活动'
-        info.ownerId = ''
-      }
+      // 旧版快照的 place 和 terms 均含原始地点，只取需要展示的字段。
+      const hidden = anonymous && x.ownerId !== uid
       return {
-        ...info,
-        ownerName: anonymous && x.ownerId !== uid ? '对方负责人' : ownerName(x.ownerId),
+        noticeId: x.noticeId,
+        title: hidden ? (m.flex ? '同圈备选活动' : '同圈相似活动') : show(x.title),
+        ownerId: hidden ? '' : x.ownerId,
+        ownerName: hidden ? '对方负责人' : ownerName(x.ownerId),
+        start: x.start,
+        end: x.end,
+        area: x.area,
+        place: m.flex && n ? show(label(n)) : head.place,
+        minimum: x.minimum,
+        capacity: x.capacity,
         mine: x.ownerId === uid,
         signed: n ? formal(n).length : 0,
       }
@@ -472,7 +545,7 @@ function view(ctx, m, full) {
     roles: m.roles.map((r) => {
       const fr = (stats.roles || []).find((x) => x.name === r.name)
       const got = fr ? fr.got : 0
-      return { ...r, got, gapNow: Math.max(0, r.minimum - got) }
+      return { ...publicRole(m, r), got, gapNow: Math.max(0, r.minimum - got) }
     }),
     consents: owners(m).map((userId, index) => ({
       userId: anonymous && userId !== uid ? 'other-' + index : userId,
@@ -482,7 +555,15 @@ function view(ctx, m, full) {
       approved: !!approved[userId],
       rejected: m.rejectedBy === userId,
     })),
-    config: cfg ? { ...cfg, hostName: ownerName(cfg.hostId) } : null,
+    config: cfg
+      ? {
+          ...cfg,
+          place: head.place,
+          title: show(cfg.title),
+          roles: (cfg.roles || []).map((r) => publicRole(m, r)),
+          hostName: ownerName(cfg.hostId),
+        }
+      : null,
     transferCounts: {
       yes: stats.yes,
       no: stats.no,
@@ -494,21 +575,21 @@ function view(ctx, m, full) {
       organizer,
       createdByMe: m.createdBy === uid,
       isHost: host,
-      participant: data.people.has(uid) || !!mine,
+      participant: participant || !!mine,
       consent: m.consents[uid] || '',
       transfer: mine ? mine.decision : null,
-      ticket: data.people.has(uid) ? JSON.stringify(data.people.get(uid)) : '',
+      ticket: canTransfer ? transferTicket(m, data.people.get(uid)) : '',
     },
     canReply: m.state === 'pending' && organizer && m.consents[uid] === 'pending',
     canWithdraw:
-      negotiating(m) && m.consents[uid] === 'agree' && (!!anonymous || m.createdBy !== uid),
+      negotiating(m) && m.consents[uid] === 'agree' && ((!m.flex && !!anonymous) || m.createdBy !== uid),
     canConfirm: m.state === 'agreed' && m.createdBy === uid,
     canReview: m.state === 'review' && organizer && !approved[uid],
     canCancel:
-      (negotiating(m) && !anonymous && m.createdBy === uid) || (m.state === 'confirming' && host),
-    canTransfer: m.state === 'transferring' && data.people.has(uid),
+      (negotiating(m) && (!anonymous || !!m.flex) && m.createdBy === uid) || (m.state === 'confirming' && host),
+    canTransfer,
     canActivate: m.state === 'transferring' && host && !blocked,
-    activationHint: host ? blocked : '',
+    activationHint: host ? show(blocked) : '',
     canOpenNew:
       !!activity &&
       (activity.state !== 'hidden' ||
@@ -520,13 +601,14 @@ function handle(action, ctx) {
   const { state: s, userId, orgId, services, payload: p, now } = ctx
   if (!s.merges) s.merges = []
   const allowed = rule(s, orgId).allowMerge
-  if (action === 'list')
+  if (action === 'list') {
+    const rows = s.merges
+      .filter((m) => m.orgId === orgId && visible(s, m, userId))
+      .map((m) => view(ctx, m, false))
     return {
       orgName: s.orgs.find((o) => o.orgId === orgId).name,
       allowed,
-      rows: s.merges
-        .filter((m) => m.orgId === orgId && visible(s, m, userId))
-        .map((m) => view(ctx, m, false)),
+      ...feedback.orderPending(rows, feedback.weights(s, orgId, userId)),
       mine: allowed
         ? s.notices
             .filter((n) => n.orgId === orgId && n.ownerId === userId && open(s, n, now))
@@ -534,6 +616,7 @@ function handle(action, ctx) {
             .map(baseInfo)
         : [],
     }
+  }
   if (action === 'candidates' || action === 'suggest') {
     const base = s.notices.find((n) => n.orgId === orgId && n.id === p.noticeId)
     if (!base) fail('NOT_FOUND')
@@ -585,10 +668,13 @@ function handle(action, ctx) {
       if (invite && !invite.readAt) invite.readAt = now
     }
     m.consents[userId] = p.decision
-    if (p.decision === 'reject') close(services, m, 'rejected', '有发起人拒绝合办，原场不变。', now)
-    else if (owners(m).every((uid) => m.consents[uid] === 'agree')) {
+    if (p.decision === 'reject') {
+      feedback.record(ctx, m, p.reason)
+      close(services, m, 'rejected', '有发起人拒绝合办，原场不变。', now)
+    } else if (owners(m).every((uid) => m.consents[uid] === 'agree')) {
       claim(ctx, m, src)
       m.state = 'agreed'
+      if (m.flex) m.mutual = true
       if (m.recommendation) {
         m.mutual = true
         signal(
@@ -611,7 +697,9 @@ function handle(action, ctx) {
     const entries = pool(src).get(userId)
     check(entries, '你没有可转场的正式报名')
     check(entries.length === 1 || !p.decision, '存在多条重叠报名，请先保留一条再同意转场')
-    if (p.ticket !== undefined && p.ticket !== JSON.stringify(entries)) fail('STALE')
+    if (p.ticket !== undefined && p.ticket !== transferTicket(m, entries)) fail('STALE')
+    if (p.decision)
+      check(positions.available(s, { ...m.config, orgId }, userId), '你的可用时段未覆盖合办场次')
     if (p.decision)
       check(
         !conflict(
@@ -637,9 +725,9 @@ for (const [action, fields] of Object.entries({
   detail: 'id',
   candidates: 'noticeId',
   suggest: 'noticeId noticeIds',
-  reply: 'id decision',
-  confirm: 'id title hostId capacity minimum venueLimit start end',
-  review: 'id planId decision',
+  reply: 'id decision reason',
+  confirm: 'id title hostId capacity minimum venueLimit start end place',
+  review: 'id planId decision reason',
   transfer: 'id decision planId ticket',
   activate: 'id planId',
   withdraw: 'id',
@@ -652,4 +740,4 @@ for (const [action, fields] of Object.entries({
     handle: (ctx) => handle(action, ctx),
   }
 }
-module.exports = { extensions, labels, MERGE_TTL: DAY, advance, recommend }
+module.exports = { extensions, labels, MERGE_TTL: DAY, advance, recommend, repeated, proposeFlex }

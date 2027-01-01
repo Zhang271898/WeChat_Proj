@@ -1,0 +1,42 @@
+<view class="wrap">
+  <view class="between">
+    <text class="heading">跨类别资源协作</text>
+    <button class="small" wx:if="{{focused}}" disabled="{{busy}}" bindtap="showAll">全部记录</button>
+  </view>
+  <view class="note intro">仅约定资源、时段和公开场馆。原场时间、报名和签到保持独立，双方各自协调成员。</view>
+  <view class="card break" wx:for="{{items}}" wx:key="id">
+    <view class="between gap">
+      <view class="title grow">{{item.title}}</view>
+      <text class="{{item.canReply?'pill subtle':item.canCancel?'tag':'pill'}}">{{item.label}}</text>
+    </view>
+    <view class="note">{{item.category}} · 我方活动</view>
+    <view class="summary">
+      <view class="blue">{{item.when}}</view>
+      <view>{{item.area}} · {{item.venue}}</view>
+    </view>
+    <view wx:if="{{item.provide}}" class="resource"><text>我方提供</text>{{item.provide}}</view>
+    <view wx:if="{{item.need}}" class="resource"><text>对方提供</text>{{item.need}}</view>
+    <view class="note pad">合作方 · {{item.partnerCategory}} · {{item.partner}}</view>
+    <view wx:if="{{item.partnerTitle}}">{{item.partnerTitle}}</view>
+    <view class="note" wx:if="{{item.state==='pending'}}">{{item.until}} 前回复。双方同意后互见活动标题和负责人。</view>
+    <view class="note" wx:if="{{item.reasonLabel}}">我的拒绝原因 · {{item.reasonLabel}}（仅本人可见）</view>
+    <view class="note" wx:if="{{item.state==='invalid'}}">原场、偏好、身份或规则有变，本次约定已失效。</view>
+    <block wx:if="{{item.canReply}}">
+      <picker range="{{reasons}}" value="{{item.selection}}" data-id="{{item.id}}" bindchange="reason" disabled="{{busy}}">
+        <view class="line"><text>拒绝原因（选填）</text><text>{{reasons[item.selection]}}　›</text></view>
+      </picker>
+      <view class="note">拒绝后不再推荐这两场的组合。原因仅本人可见，用于调整推荐排序。</view>
+      <view class="row gap pad">
+        <button class="grow" data-id="{{item.id}}" data-decision="reject" disabled="{{busy}}" bindtap="decide">拒绝</button>
+        <button class="grow primary" data-id="{{item.id}}" data-decision="agree" disabled="{{busy}}" bindtap="decide">同意协作</button>
+      </view>
+    </block>
+    <button wx:elif="{{item.canWithdraw}}" class="pad" data-id="{{item.id}}" data-decision="withdraw" disabled="{{busy}}" bindtap="decide">撤回邀请</button>
+    <button wx:elif="{{item.canCancel}}" class="pad danger" data-id="{{item.id}}" data-decision="cancel" disabled="{{busy}}" bindtap="decide">取消协作</button>
+  </view>
+  <view wx:if="{{ready && !items.length}}" class="card empty">
+    暂无资源协作记录
+    <view class="note pad">从自己发起的活动进入灵活协作，开启跨类别资源协作后查看可选方案。</view>
+  </view>
+  <view class="loading" wx:if="{{busy}}">正在核对协作状态…</view>
+</view>

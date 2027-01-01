@@ -1,0 +1,8 @@
+.message { padding: 24rpx 28rpx; margin-bottom: 18rpx; }
+.message .tag { margin-left: 16rpx; }
+.announcement { border-left: 8rpx solid #158464; }
+.body { margin-top: 14rpx; white-space: pre-wrap; }
+.recruit { font-size: 26rpx; padding: 15rpx 20rpx; }
+.line input { width: 160rpx; text-align: center; }
+textarea { height: 150rpx; }
+switch { transform: scale(.84); transform-origin: left center; }

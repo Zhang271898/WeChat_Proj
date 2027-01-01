@@ -9,12 +9,14 @@ const decorate = (org, session) => {
     state: m ? states[m.status] : '',
     admin: !!m && m.role === 'admin' && m.status === 'active',
     active: !!m && m.status === 'active',
+    blocked: !!m && m.status === 'blocked',
   }
 }
 Page({
   data: {
     demo: !!demo,
     users: demo ? demo.users.map((x) => x.label + ' / ' + x.name) : [],
+    userIndex: 0,
     nav: [
       { name: '圈子', icon: 'circles' },
       { name: '消息', icon: 'mail' },
@@ -48,7 +50,8 @@ Page({
   async load() {
     const session = await request('session.open')
     // 云端首次配置时，管理员需要先复制本人编号，才能初始化测试圈子。
-    this.setData({ session })
+    const userIndex = demo ? demo.users.findIndex((u) => u.userId === session.userId) : 0
+    this.setData({ session, userIndex: Math.max(0, userIndex) })
     const app = getApp()
     const all = []
     let cursor
@@ -97,7 +100,33 @@ Page({
       ...x,
       time: date(x.createdAt),
       eventId: x.targetId && x.targetId.startsWith('event:') ? x.targetId.slice(6) : '',
+      positionLink: x.targetId && x.targetId.startsWith('position:')
+        ? '../positions/index?orgId=' + encodeURIComponent(this.data.org.orgId) +
+          '&noticeId=' + encodeURIComponent(x.targetId.slice(9))
+        : '',
+      verificationLink: x.targetId && x.targetId.startsWith('verification:')
+        ? '../verification/index?orgId=' + encodeURIComponent(this.data.org.orgId) +
+          '&caseId=' + encodeURIComponent(x.targetId.slice(13))
+        : '',
+      groupLink: x.targetId && x.targetId.startsWith('group:')
+        ? '../group/index?orgId=' + encodeURIComponent(this.data.org.orgId) +
+          '&groupId=' + encodeURIComponent(x.targetId.slice(6))
+        : '',
+      helpLink: x.targetId && x.targetId.startsWith('help:')
+        ? '../help/index?orgId=' + encodeURIComponent(this.data.org.orgId) +
+          '&noticeId=' + encodeURIComponent(x.targetId.slice(5))
+        : '',
       mergeId: x.targetId && x.targetId.startsWith('merge:') ? x.targetId.slice(6) : '',
+      supportLink: x.targetId && x.targetId.startsWith('support:')
+        ? '../support/index?orgId=' + encodeURIComponent(this.data.org.orgId) +
+          '&id=' + encodeURIComponent(x.targetId.slice(8))
+        : '',
+      reportLink:
+        x.kind === 'report' && /^(report|result):/.test(x.targetId)
+          ? '../report/index?reportId=' + encodeURIComponent(x.targetId.slice(7)) +
+            '&orgId=' + encodeURIComponent(this.data.org.orgId) +
+            (x.targetId.startsWith('result:') ? '&mine=1' : '')
+          : '',
       recommendation: (x.expiresAt && links.get(x.targetId)) || '',
       recordLink:
         x.kind === 'appeal' && x.targetId && /^(review|record):/.test(x.targetId)
@@ -128,9 +157,25 @@ Page({
     this.filterList()
   },
   navigate(e) {
-    this.setData({ mode: Number(e.currentTarget.dataset.i) })
+    const mode = Number(e.currentTarget.dataset.i)
+    if (mode === this.data.mode || !isCurrent(this)) return
+    // 三栏共用同一个页面。切换后从新栏顶部展示，避免沿用上一栏的滚动位置。
+    this.setData({ mode }, () => {
+      if (this.data.mode === mode && isCurrent(this))
+        wx.pageScrollTo({ scrollTop: 0, duration: 0 })
+    })
   },
   openService,
+  openReport(e) {
+    if (!isCurrent(this) || this.data.busy || this.opening) return
+    const { id } = e.currentTarget.dataset
+    const message = this.data.messages.find((x) => x.messageId === id)
+    if (!message || !message.reportLink) return
+    return task(this, async () => {
+      if (!message.readAt) await request('inbox.read', { messageId: id })
+      this.openService({ currentTarget: { dataset: { url: message.reportLink } } })
+    })
+  },
   openMerge(e) {
     if (!isCurrent(this) || this.data.busy || this.opening) return
     const { id } = e.currentTarget.dataset
@@ -170,7 +215,7 @@ Page({
   reset() {
     wx.showModal({
       title: '重置演示数据？',
-      content: '将清除本机演示中的成员、消息、设置、需求、图片、报名记录、履约记录和申诉凭证。',
+      content: '将清除本机所有演示账号的成员、消息、设置、需求、图片、报名记录、举报记录、履约记录、申诉凭证，以及助手任务、授权和执行记录。',
       success: (r) => {
         if (r.confirm && !this.data.busy) {
           demo.reset()
@@ -198,6 +243,7 @@ Page({
     })
   },
   preference(e) {
+    if (!this.data.org || this.data.org.blocked) return
     const kind = e.currentTarget.dataset.kind,
       enabled = e.detail.value
     task(this, async () => {

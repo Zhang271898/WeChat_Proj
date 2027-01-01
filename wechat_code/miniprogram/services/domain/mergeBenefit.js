@@ -1,5 +1,6 @@
 const { formal, member } = require('./mergeMatch')
 const { conflict } = require('./events')
+const positions = require('./positions')
 
 // 提议阶段只估计有机会参加的人数；最终转场仍按本人的意愿和新场确认判断。
 function benefit(list, plan, minimum = plan.lower, entries = formal) {
@@ -46,13 +47,16 @@ function benefit(list, plan, minimum = plan.lower, entries = formal) {
 }
 
 // 组合内不重复遍历同一场的成员资格。正式报名本已检查日程，变更后再次排除冲突。
-function eligible(s) {
+function eligible(s, proposed) {
   const cache = new Map()
   return (n) => {
     if (!cache.has(n))
       cache.set(
         n,
-        formal(n).filter((e) => member(s, n.orgId, e.userId) && !conflict(s, n, e.userId))
+        formal(n).filter((e) => member(s, n.orgId, e.userId) && !conflict(s, n, e.userId) &&
+          positions.eligible(s, n, e.userId, e.role) &&
+          (!proposed || (positions.available(s, { ...proposed, orgId: n.orgId }, e.userId) &&
+            !conflict(s, proposed, e.userId, [n.id]))))
       )
     return cache.get(n)
   }

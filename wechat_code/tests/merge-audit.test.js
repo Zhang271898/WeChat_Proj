@@ -136,6 +136,102 @@ async function attempt(p) {
   }
 }
 
+test('A1 精确匹配不公开集合点，转场待确认不提前授权，合办失败恢复原场权限', async () => {
+  const place = '校内篮球馆B17号门'
+  const opts = { place, venue: '运动中心' }
+  const A = await create(2, '周末篮球组队', opts)
+  const B = await create(3, '篮球约球', opts)
+  const safe = (data) => assert.ok(!JSON.stringify(data).includes(place), '合办返回了受限集合点')
+  await create(3, '篮球约球', { ...opts, place: '校内篮球馆C19号门' })
+  const options = await act(2, 'merge.candidates', { noticeId: A })
+  assert.deepEqual(options.candidates.map((c) => c.noticeId), [B])
+  safe(options)
+  const listing = await act(2, 'merge.list')
+  safe(listing)
+  assert.ok(listing.rows[0].recommendation)
+  safe(await detail(2, listing.rows[0].id))
+  await join(0, A)
+  await join(4, B)
+  const id = await agree(A, B)
+  for (const i of [0, 4]) {
+    safe(await detail(i, id))
+    await answer(i, id)
+  }
+  const { id: newId } = await launch(id)
+  safe(await act(0, 'notice.detail', { id: newId }))
+  safe(await act(0, 'notice.detail', { id: A }))
+  await act(2, 'merge.cancel', { id })
+  assert.equal((await act(0, 'notice.detail', { id: A })).place, place)
+  safe(await act(0, 'notice.detail', { id: newId }))
+  safe(await detail(0, id))
+})
+test('转场期间原场与新场不显示招募中，主办人、待确认、已确认和旁观者提示分开', async () => {
+  const { describe } = require('../miniprogram/pages/event/actions')
+  const { A, id } = await ready()
+  const { id: newId } = await launch(id)
+  async function view(i, noticeId) {
+    const item = await act(i, 'notice.detail', { id: noticeId })
+    const info = describe(item.session)
+    assert.equal(info.phase, item.status)
+    assert.equal(info.canJoin, false)
+    return info
+  }
+  assert.equal((await view(2, A)).phase, '名额预留中')
+  const host = await view(2, newId)
+  assert.equal(host.phase, '转场待确认')
+  assert.match(host.transferHint, /等待成员逐一确认/)
+  assert.match((await view(1, newId)).transferHint, /暂不接受新报名/)
+  const pending = await view(0, newId)
+  assert.equal(pending.action, 'confirm')
+  assert.match(pending.transferHint, /请在截止前确认新场/)
+  await event(0, newId, 'confirm')
+  const confirmed = await view(0, newId)
+  assert.equal(confirmed.action, '')
+  assert.match(confirmed.transferHint, /你已确认参加/)
+  assert.match((await view(4, newId)).transferHint, /请在截止前确认新场/)
+  await event(4, newId, 'confirm')
+  const settled = describe((await act(0, 'notice.detail', { id: newId })).session)
+  assert.equal(settled.transferHint, '')
+  assert.equal(settled.phase, '可开展')
+})
+test('本人原场预留不自报冲突，其他重叠活动仍不可报名，恢复后清除预留提示', async () => {
+  const { describe } = require('../miniprogram/pages/event/actions')
+  const { A, B, id } = await ready()
+  await launch(id)
+  const view = (index, id) => act(index, 'event.detail', { id })
+  const old = describe(await view(0, A))
+  assert.equal(old.transferReserved, true)
+  assert.equal(old.conflict, false)
+  assert.equal(old.canJoin, false)
+  assert.equal(old.place, '')
+  assert.match(old.transferHint, /你的原名额已预留/)
+  assert.equal((await view(0, B)).transferReserved, false)
+  assert.equal((await view(1, A)).transferReserved, false)
+  const extra = await create(1, '同一时间的其他活动', { merge: false })
+  assert.equal((await view(0, extra)).conflict, true)
+  await assert.rejects(join(0, extra), { code: 'INVALID' })
+  await act(2, 'merge.cancel', { id })
+  const restored = describe(await view(0, A))
+  assert.equal(restored.transferReserved, false)
+  assert.equal(restored.transferHint, '')
+  assert.ok(restored.entry)
+})
+test('A1 旧合办快照、岗位说明和转场凭证不回传具体地点', async () => {
+  const place = '小门E007'
+  const role = { name: place + '引导员', skill: place + '值班', minimum: 1 }
+  const { A, B } = await pair({ place, roles: [role] }, { place })
+  const view = await act(0, 'notice.detail', { id: A })
+  await join(0, A, view.roles[0].name)
+  await join(4, B)
+  const id = await agree(A, B)
+  for (const x of merge(id).sources) x.place = place
+  const info = await detail(0, id)
+  assert.ok(!JSON.stringify(info).includes(place))
+  await act(0, 'merge.transfer', { id, decision: true, ticket: info.my.ticket })
+  await answer(4, id)
+  const { id: newId } = await launch(id)
+  assert.equal(notice(newId).entries.find((e) => e.userId === user(0)).role, role.name)
+})
 test('C01 拒绝保持原名单，拒绝后无法启用', async () => {
   const { A, B } = await pair()
   await join(0, A)
@@ -272,6 +368,32 @@ test('R03 原场已签到，不得再转移并丢失核验记录', async () => {
       [A, B, n.id].map((x) => notice(x).entries.length).join('/') +
       '，原到场记录消失'
   )
+})
+test('合办结束后负责人补报其他原场不会改写历史转场身份和意愿', async () => {
+  const { B, id } = await ready()
+  const { id: newId } = await launch(id)
+  await event(0, newId, 'confirm')
+  await event(4, newId, 'confirm')
+  const before = await detail(2, id)
+  assert.equal(before.state, 'activated')
+  assert.equal(before.my.participant, false)
+  await event(3, B, 'change', {
+    place: '篮球馆', deadline: time(230), start: time(300), end: time(350),
+  })
+  await join(2, B)
+  const later = await detail(2, id)
+  assert.equal(later.sources.find((x) => x.noticeId === B).signed, 1)
+  assert.equal(later.my.isHost, true)
+  assert.equal(later.my.participant, false)
+  assert.equal(later.participant, false)
+  assert.equal(later.my.ticket, '')
+  assert.equal(later.canTransfer, false)
+  assert.deepEqual(later.transferCounts, before.transferCounts)
+  const moved = await detail(0, id)
+  assert.equal(moved.participant, true)
+  assert.equal(moved.my.transfer, true)
+  await join(5, B)
+  assert.equal(await attempt(detail(5, id)), null)
 })
 test('R04 来源改期、换地点后应重新征得同意', async () => {
   const { B, id } = await ready()
@@ -589,6 +711,8 @@ test('二次确认超时时达标者转入，其他成员保留原确认时间',
   const old = structuredClone(notice(A).entries[1])
   const { id: N } = await launch(id)
   await event(0, N, 'confirm')
+  assert.equal((await act(0, 'notice.detail', { id: N })).place, notice(N).place)
+  assert.equal((await act(1, 'notice.detail', { id: N })).place, '')
   await event(4, N, 'confirm')
   assert.equal(merge(id).state, 'confirming')
   now = merge(id).expiresAt
@@ -597,6 +721,9 @@ test('二次确认超时时达标者转入，其他成员保留原确认时间',
   assert.deepEqual(notice(A).entries, [old])
   assert.deepEqual(ids(notice(B)), [])
   assert.deepEqual(ids(notice(N)), [user(0), user(4)])
+  assert.equal((await act(0, 'notice.detail', { id: A })).place, '')
+  assert.equal((await act(1, 'notice.detail', { id: A })).place, notice(A).place)
+  assert.equal((await act(1, 'notice.detail', { id: N })).place, '')
   assert.equal(merge(id).holds, undefined)
 })
 test('退出新场立即恢复原报名，剩余人数不足时整体回退，允许原场再确认', async () => {
@@ -837,7 +964,10 @@ async function trio() {
   assert.equal(active[0].sources.length, 3)
   return { id: active[0].id, ids }
 }
-test('正式报名凑齐三场时只保留一个有效建议，匿名通知三人，草稿按合办门槛预填', async () => {
+test('正式报名凑齐三场时只保留一个有效建议，匿名通知三人，草稿按合办门槛预填', async (t) => {
+  // 全文检查匿名性时，随机单号也可能恰含账号短串（如 u04）。仅为本例固定可复现的单号序列。
+  let serial = 0
+  t.mock.method(Math, 'random', () => ++serial / 65536)
   const { id, ids } = await trio()
   const before = snapshot()
   assert.equal(state().messages.filter((m) => m.eventKey === 'recommend:' + id).length, 3)
@@ -874,6 +1004,18 @@ async function approveTrio() {
   assert.equal(merge(id).state, 'transferring')
   return { id, ids, planId }
 }
+test('三场已有三人报名但只有一人愿意转场，成员页不能宣称意向已达标', async () => {
+  const { id } = await approveTrio()
+  await answer(0, id)
+  const d = await detail(0, id)
+  assert.equal(d.distinctIntentions, 3)
+  assert.equal(d.transferYes, 1)
+  assert.equal(d.transferCounts.undecided, 2)
+  assert.equal(d.confirmed, 0)
+  assert.doesNotMatch(d.reasons.join(' '), /意向人数达标/)
+  assert.match(d.reasons.join(' '), /原场报名/)
+  assert.equal((await detail(2, id)).canActivate, false)
+})
 test('自动三场检查同一方案、原报名凭证、二次确认和履约提示可见范围', async () => {
   const { id, ids, planId } = await approveTrio()
   const p = await page(0, 'merge/detail', { id })

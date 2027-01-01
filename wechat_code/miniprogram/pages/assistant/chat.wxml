@@ -1,0 +1,123 @@
+<include src="./header.wxml"/>
+<view wx:if="{{ready && scope.active}}" class="wrap dialogue">
+  <view wx:if="{{order && !fresh}}" class="order-link between gap" data-page="review" data-id="{{order.id}}" bindtap="go" aria-role="link">
+    <view class="grow">
+      <view class="order-status">{{order.label}} · {{order.statusText}}</view>
+      <view class="order-title">{{order.title}}</view>
+    </view>
+    <text class="blue">{{order.status==='ready'?'继续核对':'查看结果'}}　›</text>
+  </view>
+  <view wx:if="{{!session || fresh}}">
+    <view class="welcome">
+      <image src="/assets/logo.png" class="logo"/>
+      <view class="heading">今天想做点什么？</view>
+      <view class="note">先查活动，或一起写草稿。每次发布、报名和发出通知前，都需要你单独确认。</view>
+    </view>
+    <view class="section-head">选一句试试 <text class="note">　可先修改再发送</text></view>
+    <view class="card menu">
+      <button class="example row gap" wx:for="{{samples}}" wx:key="label" bindtap="fill" data-index="{{index}}" data-revision="{{revision}}">
+        <text class="topic">{{item.label}}</text><text class="grow">{{item.text}}</text><text class="blue">›</text>
+      </button>
+    </view>
+    <view wx:if="{{fresh && draft}}" class="demo-note">新话题不沿用上次条件。创建新草稿时会替换上次的草稿，单独查询不影响草稿。</view>
+  </view>
+  <block wx:else>
+    <view class="between gap caption">
+      <text class="note">{{session.updatedText}}</text>
+      <text class="blue" wx:if="{{history.length}}" bindtap="toggleHistory">{{expanded ? '收起上文' : '查看上文'}}</text>
+    </view>
+    <block wx:if="{{expanded}}"><view class="bubble old break" wx:for="{{history}}" wx:key="index">{{item}}</view></block>
+    <view class="bubble break">{{message}}</view>
+    <view class="row gap speaker">
+      <image src="/assets/logo.png" class="avatar"/>
+      <text>{{session.label}}</text>
+      <text wx:if="{{session.editing}}" class="pill">未发布 · V{{session.version}}</text>
+    </view>
+    <view class="card reply">
+      <view class="tokens" wx:if="{{session.conditions.length || session.restrictions.length}}">
+        <text class="tag" wx:for="{{session.conditions}}" wx:key="*this">{{item}}</text>
+        <text class="tag safe" wx:for="{{session.restrictions}}" wx:key="*this">{{item}}</text>
+      </view>
+      <view class="break answer">{{session.answer}}</view>
+      <view wx:if="{{session.steps.length > 1}}" class="pad">
+        <view class="note">建议顺序 · 未执行</view>
+        <view class="step" wx:for="{{session.steps}}" wx:key="index">{{index + 1}}　{{item}}</view>
+      </view>
+      <view wx:if="{{session.questions.length}}" class="prompts">
+        <view class="ask" wx:for="{{session.questions}}" wx:key="index">{{item}}</view>
+      </view>
+      <view class="actions pad" wx:if="{{choices.length}}">
+        <button wx:for="{{choices}}" wx:key="id" class="small" bindtap="send" data-intent="{{item.id}}" data-revision="{{revision}}">{{item.label}}</button>
+      </view>
+      <view class="actions pad" wx:if="{{session.editing}}">
+        <button class="small {{session.canPublish?'':'primary'}}" bindtap="draftAction" data-op="edit" data-id="{{draft.id}}" data-version="{{draft.version}}" data-revision="{{revision}}">打开表单逐项修改</button>
+        <button wx:if="{{session.canPublish}}" class="primary small" bindtap="prepare" disabled="{{busy}}" data-op="publish" data-revision="{{revision}}">核对发布</button>
+      </view>
+      <block wx:if="{{session.intent === 'cancel'}}">
+        <button class="pad" bindtap="go" data-page="tasks">查看模拟任务（{{taskCount}}）</button>
+      </block>
+      <view wx:for="{{session.notes}}" wx:key="index" class="note pad">{{item}}</view>
+      <view wx:if="{{session.basis}}" class="basis break">依据 · {{session.basis}}</view>
+    </view>
+
+    <view class="card" wx:for="{{session.items}}" wx:key="id">
+      <view class="title break">{{item.title}}</view>
+      <view class="pad">{{item.subtitle}}</view>
+      <view class="note multi">{{item.detail}}</view>
+      <view class="pick" wx:if="{{item.reason}}">
+        <view class="pick-next">{{item.next}}</view>
+        <view class="note">匹配 · {{item.reason}}</view>
+        <view class="note">核对 · {{item.verify}}</view>
+      </view>
+      <view class="actions pad" wx:if="{{item.selectable || item.url || item.operations.length}}">
+        <button wx:if="{{item.selectable}}" class="primary small" bindtap="choose" data-id="{{item.id}}" data-revision="{{revision}}">选这一场</button>
+        <button wx:for="{{item.operations}}" wx:for-item="option" wx:key="op" class="small {{option.op==='star'?'':'primary'}}" bindtap="prepare" disabled="{{busy}}" data-op="{{option.op}}" data-id="{{item.id}}" data-revision="{{revision}}">{{option.label}}</button>
+        <button wx:if="{{item.url}}" class="small" bindtap="visit" data-list="items" data-index="{{index}}" data-revision="{{revision}}">{{session.intent==='merge'&&!item.selectable?'合办详情':'活动详情'}}</button>
+      </view>
+    </view>
+    <button class="start-draft" wx:if="{{session.canDraft && session.intent==='find'}}" data-revision="{{revision}}" bindtap="startDraft">自己组织活动，先写草稿</button>
+    <block wx:if="{{session.editing}}">
+      <view class="section-head">展示预览</view>
+      <view class="card">
+        <view class="views row">
+          <button class="{{!outside ? 'chosen' : ''}}" bindtap="changeView" data-view="member" data-revision="{{revision}}">成员视角</button>
+          <button class="{{outside ? 'chosen' : ''}}" bindtap="changeView" data-view="outside" data-revision="{{revision}}">圈外摘要</button>
+        </view>
+        <view class="note pad" wx:if="{{outside}}">{{session.preview.publicSummary ? '已选择公开摘要，草稿尚未发布。' : '公开已关闭。以下仅演示开启后的摘要。'}}</view>
+        <view class="note pad" wx:else>具体集合点已隐藏</view>
+        <view class="title pad break">{{view.title}}</view>
+        <view class="note">{{view.category || '类别待定'}} · {{view.area || '区域待定'}}</view>
+        <view class="pad" wx:if="{{view.when}}">{{view.when}}</view>
+        <view class="break" wx:if="{{view.venue}}">{{view.venue}}</view>
+        <view wx:if="{{view.capacity}}">人数　{{view.capacity}}</view>
+        <view wx:if="{{view.description}}" class="pad break">{{view.description}}</view>
+        <view wx:if="{{view.reward}}" class="note pad break">回报　{{view.reward}}</view>
+      </view>
+      <view class="between section-head"><text>草稿字段</text><text class="note">仅自己可见</text></view>
+      <view class="card fields">
+        <view class="line entry-row" wx:for="{{session.rows}}" wx:key="key">
+          <view class="grow"><view class="note">{{item.label}}</view><view class="break">{{item.value}}</view></view>
+          <view class="source {{item.source === '待确认' ? 'pending' : ''}}">{{item.source}}</view>
+        </view>
+      </view>
+    </block>
+    <view class="actions references" wx:if="{{session.links.length}}">
+      <button class="small" wx:for="{{session.links}}" wx:key="url" bindtap="visit" data-list="links" data-index="{{index}}" data-revision="{{revision}}">{{item.label}}　›</button>
+    </view>
+    <view wx:if="{{draft}}" class="actions references">
+      <button class="small" wx:if="{{!session.editing}}" data-op="resumeDraft" data-id="{{draft.id}}" data-version="{{draft.version}}" data-revision="{{revision}}" bindtap="draftAction">继续{{draft.label}}</button>
+      <button class="small danger" bindtap="draftAction" data-op="discard" data-id="{{draft.id}}" data-version="{{draft.version}}" data-revision="{{revision}}">放弃草稿</button>
+    </view>
+  </block>
+  <view class="dock">
+    <view class="between caption">
+      <text class="note">发送即确认使用北京时间（UTC+8）</text>
+      <text wx:if="{{session}}" class="blue" bindtap="newTopic" data-revision="{{revision}}">{{fresh ? '返回对话' : '新话题'}}</text>
+    </view>
+    <view class="row gap editor">
+      <textarea class="grow" auto-height maxlength="1000" bindinput="inputText" value="{{input}}" disabled="{{busy}}" cursor-spacing="28"
+        placeholder="{{session && !fresh ? '补充条件，或直接说怎么改' : '说说你的想法…'}}"/>
+      <button class="primary small" disabled="{{busy || !hasInput}}" bindtap="send" data-revision="{{revision}}">发送</button>
+    </view>
+  </view>
+</view>

@@ -2,15 +2,27 @@
   <view class="hero"><image class="land" src="/assets/{{org.type}}.svg"/>
     <view class="cover"><text class="note">{{type}}　/　{{area}}</text><view class="heading">{{org.name}}</view><text class="pill">{{status}}</text></view>
   </view>
+  <view wx:if="{{demo && (!m || m.status==='pending' || m.status==='rejected')}}" class="card between" catchtap="openService" data-url="../operations/index?orgId={{org.orgId}}">
+    <text class="title">名单入圈</text><text class="blue">查看授权并确认　›</text>
+  </view>
   <block wx:if="{{m && m.status==='active'}}">
     <view class="card">
       <view class="between"><text class="title">圈内服务</text><text class="tag">{{m.role==='admin'?'管理员':'正式成员'}}</text></view>
       <view catchtap="openService" hover-class="navigator-hover" aria-role="link" class="line pad" data-url="../notice/index"><text>活动与互助</text><text>发布、报名与日程　›</text></view>
+      <view wx:if="{{demo}}" catchtap="openService" class="line" data-url="../group/index?orgId={{org.orgId}}"><text>活动群</text><text>讨论、补招与复办　›</text></view>
+      <view wx:if="{{demo}}" catchtap="openService" class="line" data-url="../positions/index?orgId={{org.orgId}}"><text>我的可用时段</text><text>报名与补位　›</text></view>
+      <view wx:if="{{demo}}" catchtap="openService" class="line" data-url="../verification/index?orgId={{org.orgId}}"><text>核验与复核</text><text>补签、移除争议　›</text></view>
+      <view wx:if="{{demo && m.role==='admin'}}" catchtap="openService" class="line" data-url="../statistics/index?orgId={{org.orgId}}"><text>协作效益</text><text>统计与试点记录　›</text></view>
+      <view wx:if="{{demo && m.role==='admin'}}" catchtap="openService" class="line" data-url="../forecast/index?orgId={{org.orgId}}"><text>预测复验</text><text>缺员误报与漏报　›</text></view>
+      <view wx:if="{{demo}}" catchtap="openService" class="line" data-url="../support/index?orgId={{org.orgId}}"><text>资源协作</text><text>跨类别邀请与进度　›</text></view>
       <view wx:if="{{demo}}" catchtap="openService" hover-class="navigator-hover" aria-role="link" class="line" data-url="../record/index"><text>我的履约</text><text>记录与申诉　›</text></view>
       <view wx:if="{{demo && m.role==='admin'}}" catchtap="openService" class="line" data-url="../record/index?tab=review"><text>申诉复核</text><text>查看待办　›</text></view>
+      <view wx:if="{{demo}}" catchtap="openService" class="line" data-url="../report/index?mine=1"><text>我的举报</text><text>进度与反馈　›</text></view>
+      <view wx:if="{{demo && m.role==='admin'}}" catchtap="openService" class="line" data-url="../report/index"><text>举报处理</text><text>{{pendingReports?pendingReports+' 条待处理':'查看记录'}}　›</text></view>
     </view>
     <view class="card">
       <view catchtap="openService" hover-class="navigator-hover" aria-role="link" wx:if="{{m.role==='admin'}}" class="line" data-url="admin"><text>成员审核</text><text>查看申请　›</text></view>
+      <view wx:if="{{demo && m.role==='admin'}}" catchtap="openService" class="line" data-url="../operations/index?orgId={{org.orgId}}"><text>圈子管理</text><text>名单、交接与规则模板　›</text></view>
       <view catchtap="openService" hover-class="navigator-hover" aria-role="link" class="line" data-url="rules"><text>协作规则</text><text>版本详情　›</text></view>
       <view catchtap="openService" hover-class="navigator-hover" aria-role="link" class="line" data-url="grant"><text>代发授权</text><text>管理　›</text></view>
     </view>

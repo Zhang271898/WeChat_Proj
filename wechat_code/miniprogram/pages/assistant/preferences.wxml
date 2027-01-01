@@ -1,0 +1,36 @@
+<include src="./header.wxml"/>
+<view class="wrap preferences" wx:if="{{ready && scope.active}}">
+  <view class="between gap head">
+    <view class="heading">我的偏好</view>
+    <text class="pill">{{activeCount}} 项已启用</text>
+  </view>
+  <view class="note intro">找活动时，本次要求优先。偏好只影响推荐顺序和你选用的周期监测条件，不会自动报名或发送通知。</view>
+  <view class="card" wx:for="{{rows}}" wx:key="key">
+    <view class="between gap">
+      <view class="title grow">{{item.name}}</view>
+      <text wx:if="{{item.saved}}" class="{{item.enabled?'tag':'pill subtle'}}">{{item.enabled?'使用中':'已停用'}}</text>
+      <button class="small" bindtap="edit" disabled="{{busy}}" data-key="{{item.key}}" data-revision="{{revision}}">{{editing===item.key?'收起':item.saved?'修改':'选择'}}</button>
+    </view>
+    <view class="note hint">{{item.hint}}</view>
+    <block wx:if="{{item.saved}}">
+      <view class="value">{{item.selected}}</view>
+      <view class="note">{{item.source}} · 适用圈子 {{item.orgName}}</view>
+      <view class="note">更新于 {{item.modified}}</view>
+      <view class="note">{{duration}}</view>
+      <view class="row controls gap" wx:if="{{editing!==item.key}}">
+        <button class="small" wx:if="{{item.index>=0}}" disabled="{{busy}}" bindtap="change" data-key="{{item.key}}" data-revision="{{revision}}" data-command="toggle">{{item.enabled?'停用':'启用'}}</button>
+        <button class="small danger" disabled="{{busy}}" bindtap="change" data-key="{{item.key}}" data-revision="{{revision}}" data-command="delete">删除</button>
+      </view>
+    </block>
+    <view wx:if="{{editing===item.key}}" class="options">
+      <view class="note">{{item.saved?'请选择新的偏好，确认后启用。':'选择一项，确认后才会记住。'}}</view>
+      <view class="choices">
+        <button wx:for="{{item.options}}" wx:key="text" wx:for-index="i" wx:for-item="option"
+          class="small {{i===item.index?'primary':''}}" disabled="{{busy}}" bindtap="change"
+          data-index="{{i}}" data-command="choose" data-key="{{item.key}}" data-revision="{{revision}}">{{option.text}}</button>
+      </view>
+    </view>
+  </view>
+  <view class="note">仅接受上方选项。不会从聊天或搜索中自动保存偏好，也不记录他人日程、健康信息或申诉材料。</view>
+  <button class="primary pad" bindtap="go" data-page="chat">去找活动</button>
+</view>

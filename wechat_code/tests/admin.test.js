@@ -90,6 +90,8 @@ test('搜索后暂停与恢复，取消、空原因、重复点击、过期按�
   page.decide(block)
   assert.equal(ui.dialogs.length, 1)
   assert.match(ui.dialogs[0].title, /暂停权限.*林小满/)
+  assert.match(ui.dialogs[0].title, /u02/)
+  assert.match(ui.dialogs[0].title, /释放未开场的报名名额/)
   await respond(false)
   page.decide(block)
   await respond(true, '  ')
@@ -103,6 +105,7 @@ test('搜索后暂停与恢复，取消、空原因、重复点击、过期按�
   await choose(4)
   assert.equal(page.data.items[0].membership.reason, '测试暂停')
   page.decide(tap({ memberId, op: 'restore' }))
+  assert.match(ui.dialogs[0].title, /需重新报名/)
   await respond(true, '复核通过')
   assert.equal(page.data.items.length, 0)
   await choose(2)
@@ -189,4 +192,133 @@ test('圈子详情在后台时不能接收活动与互助入口的点击，返�
   global.getCurrentPages = () => [detail]
   detail.openService(notice)
   assert.deepEqual(ui.routes, ['../notice/index'])
+})
+
+test('演示身份选择器在重新进入首页及切换账号后与实际会话一致', async (t) => {
+  setup(t)
+  const home = require.resolve('../miniprogram/pages/identity/index')
+  let page
+  global.Page = (options) => { page = options }
+  delete require.cache[home]
+  require(home)
+  page.setData = (patch) => Object.assign(page.data, patch)
+  demo.switchUser(4)
+  await page.onShow()
+  assert.equal(page.data.session.userId, 'u05')
+  assert.equal(page.data.userIndex, 4)
+  page.changeUser(input('1'))
+  await settle(page)
+  assert.equal(page.data.session.userId, 'u01')
+  assert.equal(page.data.userIndex, 1)
+})
+
+test('暂停期间提醒偏好只读，恢复后可以修改，保留原有提醒设置', async (t) => {
+  const { page, ui, search, respond } = setup(t)
+  const file = require.resolve('../miniprogram/pages/identity/index')
+  let home
+  global.Page = (options) => { home = options }
+  delete require.cache[file]
+  require(file)
+  home.setData = (patch) => Object.assign(home.data, patch)
+  const decide = async (op) => {
+    demo.switchUser(1)
+    await search('u02')
+    page.decide(tap({ memberId: page.data.items[0].key, op }))
+    await respond(true, '演练')
+    demo.switchUser(2)
+    await home.onShow()
+  }
+  const change = async () => {
+    home.preference({ ...tap({ kind: 'event' }), ...input(false) })
+    await settle(home)
+    assert.deepEqual(ui.dialogs, [])
+  }
+  demo.switchUser(2)
+  await request('inbox.preference', { kind: 'event', enabled: true })
+  const enabled = () => home.data.prefs.find((p) => p.kind === 'event').enabled
+  await decide('block')
+  assert.equal(home.data.org.blocked, true)
+  await change()
+  assert.equal(enabled(), true)
+  await decide('restore')
+  assert.equal(home.data.org.blocked, false)
+  assert.equal(enabled(), true)
+  await change()
+  assert.equal(enabled(), false)
+})
+
+test('底栏从长消息切到我的和圈子时回到顶部，同栏与后台回调不移动页面', (t) => {
+  setup(t)
+  const file = require.resolve('../miniprogram/pages/identity/index')
+  let page
+  global.Page = (options) => { page = options }
+  delete require.cache[file]
+  require(file)
+  global.getCurrentPages = () => [page]
+  const rendered = []
+  const scrolls = []
+  page.setData = (patch, done) => {
+    Object.assign(page.data, patch)
+    rendered.push(done)
+  }
+  wx.pageScrollTo = (opts) => scrolls.push(opts)
+  page.data.mode = 1
+  page.navigate(tap({ i: '2' }))
+  assert.equal(page.data.mode, 2)
+  assert.equal(scrolls.length, 0)
+  rendered.shift()()
+  assert.deepEqual(scrolls, [{ scrollTop: 0, duration: 0 }])
+  page.navigate(tap({ i: 2 }))
+  assert.equal(rendered.length, 0)
+  page.navigate(tap({ i: 0 }))
+  rendered.shift()()
+  assert.equal(page.data.mode, 0)
+  assert.equal(scrolls.length, 2)
+  page.navigate(tap({ i: 1 }))
+  global.getCurrentPages = () => [page, {}]
+  rendered.shift()()
+  assert.equal(scrolls.length, 2)
+  page.navigate(tap({ i: 2 }))
+  assert.equal(page.data.mode, 1)
+})
+
+test('模拟器事件代理和栈顶页面对象不相等时，只有同一个页面实例允许跳转', (t) => {
+  const { ui } = setup(t)
+  const entry = tap({ url: '../operations/index?mode=create' })
+  const page = { openService, is: 'pages/identity/index', getPageId: () => 'pageId:126' }
+  const top = { route: page.is, getPageId: () => 'pageId:126' }
+  global.getCurrentPages = () => [top]
+  page.openService(entry)
+  assert.deepEqual(ui.routes, ['../operations/index?mode=create'])
+  global.getCurrentPages = () => [top, { ...top, getPageId: () => 'pageId:127' }]
+  page.openService(entry)
+  assert.equal(ui.routes.length, 1)
+})
+
+test('空页面栈或缺少有效页面编号时，不接受后台页面的延迟点击', (t) => {
+  const { ui } = setup(t)
+  const entry = tap({ url: '../notice/index' })
+  const page = { openService, getPageId: () => undefined }
+  for (const stack of [[], [{}], [{ ...page }], [{ ...page, getPageId: () => '' }]]) {
+    global.getCurrentPages = () => stack
+    page.openService(entry)
+  }
+  assert.deepEqual(ui.routes, [])
+})
+
+test('从岗位与活动群回看上一场活动时复用详情，其他圈子、其他活动及附加参数仍正常跳转', (t) => {
+  const { ui } = setup(t)
+  const detail = { route: 'pages/notice/detail', id: 'n 1', orgId: 'org01' }
+  const child = { openService }
+  global.getCurrentPages = () => [detail, child]
+  let back = 0
+  wx.navigateBack = ({ complete }) => { back++; complete() }
+  const prefix = '../notice/detail?'
+  for (const query of ['orgId=org01&id=n%201', 'id=n%201&orgId=org01'])
+    child.openService(tap({ url: prefix + query }))
+  const other = ['orgId=org02&id=n%201', 'orgId=org01&id=n2', 'orgId=org01&id=n%201&tab=2']
+  for (const query of other) child.openService(tap({ url: prefix + query }))
+  assert.equal(back, 2)
+  assert.deepEqual(ui.routes, other.map((query) => prefix + query))
+  assert.equal(child.opening, false)
 })

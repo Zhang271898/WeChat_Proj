@@ -1,0 +1,66 @@
+<include src="./header.wxml"/>
+<view wx:if="{{ready && scope.active}}" class="wrap">
+  <view class="between"><text class="title">周期任务</text><text class="blue" data-page="repeat" bindtap="go">检查与管理　›</text></view>
+  <view class="card between gap" wx:for="{{repeats}}" wx:key="id" data-page="repeat" data-id="{{item.id}}" bindtap="go">
+    <view class="grow"><view class="title break">{{item.title}}</view><view class="note break">{{item.summary}}</view>
+      <view class="time" wx:if="{{item.next}}">下次检查　{{item.next}}</view></view>
+    <text class="pill">{{item.statusLabel}}　›</text>
+  </view>
+  <view class="between"><text class="title">活动托管</text><text class="blue" data-page="hosting" bindtap="go">管理与复盘　›</text></view>
+  <view class="card between gap" wx:for="{{hosts}}" wx:key="id" data-page="hosting" data-id="{{item.id}}" bindtap="go">
+    <view class="grow"><view class="title break">{{item.title}}</view><view class="note break">{{item.summary}}</view></view>
+    <text class="pill">{{item.statusLabel}}　›</text>
+  </view>
+  <block wx:if="{{orders.length}}">
+    <view class="between"><text class="title">对话操作</text><text class="note">单次确认 · {{orders.length}} 项</text></view>
+    <view class="card pad operation-list">
+      <view class="line" wx:for="{{orders}}" wx:key="id" data-page="review" data-id="{{item.id}}" bindtap="go" aria-role="link">
+        <view class="grow">
+          <view class="op-name">{{item.label}} · {{item.title}}</view>
+          <view class="time">{{item.at}}</view>
+        </view>
+        <text class="pill">{{item.statusText}}　›</text>
+      </view>
+    </view>
+  </block>
+  <view class="between">
+    <text class="title">{{orders.length || hosts.length || repeats.length?'模拟任务':'我的任务'}}</text>
+    <text class="note">共 {{tasks.length}} 项</text>
+  </view>
+  <view class="filters">
+    <button wx:for="{{groups}}" wx:key="*this" class="filter between {{selected===index?'chosen':''}}"
+      aria-label="{{item}} {{counts[index]}} 项{{selected===index?'，已选择':''}}"
+      data-group="{{index}}" bindtap="filter">
+      <text>{{item}}</text>
+      <text class="count">{{counts[index]}}</text>
+    </button>
+  </view>
+  <view wx:if="{{halted}}" class="demo-note pad" bindtap="go" data-page="grants">自动执行已暂停，前往授权管理　›</view>
+  <view class="note legend">演示，未执行真实业务</view>
+  <block wx:for="{{tasks}}" wx:key="id">
+    <view wx:if="{{item.group===selected}}" class="card" data-id="{{item.id}}" bindtap="openTask"
+      aria-role="link" hover-class="navigator-hover">
+      <view class="between gap">
+        <text class="title grow break goal">{{item.goal}}</text>
+        <text class="{{item.status==='done'?'tag':item.group===2?'pill subtle':'pill'}}">{{item.statusLabel}}</text>
+      </view>
+      <view class="note break">{{scope.orgName}} · {{item.intentLabel || '待选择意图'}}</view>
+      <view class="summary pad">
+        <text class="note">最近结果</text>
+        <text class="grow break">{{item.result}}</text>
+      </view>
+      <view class="summary">
+        <text class="note">下一步</text>
+        <text class="grow break">{{item.next || '无需处理'}}</text>
+      </view>
+      <view class="between gap more">
+        <text class="time grow">截止 {{item.deadlineText}}</text>
+        <text class="blue">查看详情　›</text>
+      </view>
+    </view>
+  </block>
+  <view wx:if="{{!counts[selected]}}" class="empty card">
+    <view>{{tasks.length?'暂无「'+groups[selected]+'」的任务':orders.length || hosts.length || repeats.length?'还没有模拟任务':'还没有任务'}}</view>
+    <view wx:if="{{!tasks.length}}" class="note pad">回到助手对话，试试「周六篮球活动」。</view>
+  </view>
+</view>

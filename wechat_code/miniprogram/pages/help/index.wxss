@@ -1,0 +1,14 @@
+.timepick {
+  font-size: 26rpx;
+  color: #245ab9;
+  padding: 16rpx 12rpx;
+  border-radius: 14rpx;
+  background: #f1f6fc;
+}
+.line input {
+  width: 130rpx;
+  min-height: 68rpx;
+  text-align: center;
+}
+.line .break { max-width: 68%; }
+switch { transform: scale(.84); transform-origin: right center; }

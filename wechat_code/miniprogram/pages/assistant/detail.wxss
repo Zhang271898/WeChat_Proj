@@ -1,0 +1,66 @@
+@import "./common.wxss";
+.goal {
+  margin: 12rpx 0 6rpx;
+}
+.intents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14rpx;
+}
+.intents .option {
+  flex: 1 0 45%;
+  margin: 0;
+  padding: 18rpx 8rpx;
+  font-size: 27rpx;
+}
+.number {
+  font-size: 24rpx;
+  color: #245ab9;
+  background: #eef4fe;
+  text-align: center;
+  width: 44rpx;
+  line-height: 44rpx;
+  border-radius: 50%;
+}
+.finished {
+  background: #e3f7ef;
+  color: #087658;
+}
+.timeline {
+  margin: 30rpx 0 0 6rpx;
+}
+.event {
+  position: relative;
+  padding-left: 40rpx;
+}
+.event:not(:last-child) {
+  padding-bottom: 26rpx;
+}
+.event:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 8rpx;
+  top: 20rpx;
+  width: 3rpx;
+  height: 100%;
+  background: #dce7f7;
+}
+.event::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 13rpx;
+  height: 18rpx;
+  width: 18rpx;
+  border-radius: 50%;
+  background: #7b9fd7;
+  box-shadow: 0 0 0 5rpx #fff;
+}
+.pending::after {
+  background: #215dd7;
+  box-shadow: 0 0 0 7rpx #e3efff;
+}
+.event-title {
+  font-size: 28rpx;
+  font-weight: 600;
+}

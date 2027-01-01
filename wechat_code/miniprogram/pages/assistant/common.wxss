@@ -1,0 +1,30 @@
+.operation-list { padding: 6rpx 24rpx; }
+.operation-list .line { padding: 20rpx 0; }
+.op-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.assistant-scope {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  padding: 16rpx 34rpx;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: #f5f8fc;
+  font-size: 25rpx;
+  font-weight: 600;
+  color: #36546e;
+}
+.assistant-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.assistant-dot { width: 13rpx; height: 13rpx; background: #138461; border-radius: 50%; }
+.assistant-mode { font-size: 23rpx; color: #2154a0; background: #e4edff; border-radius: 40rpx; padding: 6rpx 18rpx; }
+.demo-note {
+  background: #fff5de;
+  color: #895317;
+  font-size: 25rpx;
+  padding: 16rpx 22rpx;
+  border-radius: 18rpx;
+  line-height: 1.5;
+}
+.actions { display: flex; flex-wrap: wrap; gap: 14rpx; align-items: center; }
+.actions > button { flex: 1; width: auto; min-width: fit-content; margin: 0; }
+.section-head { font-weight: 650; font-size: 31rpx; margin: 34rpx 0 16rpx; }

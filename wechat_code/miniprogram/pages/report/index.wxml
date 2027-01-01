@@ -1,0 +1,67 @@
+<view class="wrap" wx:if="{{ready}}">
+  <block wx:if="{{!item}}">
+    <view class="heading">{{mine?'我的举报':'举报处理'}}</view>
+    <view class="note">{{orgName}}　{{mine?'仅显示你提交的举报':'已排除你本人举报、发布或代发的内容'}}</view>
+    <view class="tabs" wx:if="{{!mine}}">
+      <view class="tab {{tab===0?'selected':''}}" data-tab="0" catchtap="switchTab">待处理 {{pending}}</view>
+      <view class="tab {{tab===1?'selected':''}}" data-tab="1" catchtap="switchTab">已处理 {{resolved}}</view>
+    </view>
+    <view class="card pad" wx:for="{{rows}}" wx:key="reportId" data-url="{{item.url}}" catchtap="openService" hover-class="navigator-hover">
+      <view class="between">
+        <text class="note">{{item.kind==='event'?'定时活动':'临时求助'}}　{{item.category}}</text>
+        <text class="{{item.pending?'pill subtle':'tag'}}">{{item.pending?'待处理':item.result}}</text>
+      </view>
+      <view class="title pad break">{{item.title}}</view>
+      <view class="between pad"><text class="note">{{item.pending?'举报于 '+item.submitted:'处理于 '+item.decided}}</text><text class="blue">查看详情　›</text></view>
+    </view>
+    <view wx:if="{{!rows.length}}" class="empty">{{mine?'你还没有提交过举报':tab===0?'暂无待处理的举报':'暂无已处理的举报'}}</view>
+  </block>
+  <block wx:else>
+    <view class="between"><view class="heading">{{mine?'我的举报':'举报详情'}}</view><text class="{{item.pending?'pill subtle':'tag'}}">{{item.pending?'待处理':'已处理'}}</text></view>
+    <view class="card pad">
+      <view class="note">{{item.kind==='event'?'定时活动':'临时求助'}}　{{item.category}}{{mine?'':'　·　'+item.stateLabel}}</view>
+      <view class="title pad break">{{item.title}}</view>
+      <block wx:if="{{!mine}}">
+        <view wx:if="{{item.legacy}}" class="note pad">旧记录未保存原文，以下为{{item.pending?'当前':'处理时的'}}内容。</view>
+        <view wx:elif="{{changed}}" class="label">举报时的说明</view>
+        <view class="pad break content">{{item.legacy?content.description:item.originalDescription}}</view>
+        <view wx:if="{{changed}}" class="comparison pad">
+          <view class="blue">{{item.pending?'发布内容已修改':'处理时的发布内容'}}</view>
+          <view class="label break">{{content.title}} · {{content.category}}</view>
+          <view class="break content">{{content.description}}</view>
+        </view>
+      </block>
+      <view class="section">
+        <view class="between"><text class="label">举报理由</text><text class="note">{{item.submitted}}</text></view>
+        <view class="break content">{{item.reason}}</view>
+      </view>
+    </view>
+    <view wx:if="{{!item.pending}}" class="card">
+      <view class="between"><text class="title">{{item.result}}</text><text class="note">{{item.decided}}</text></view>
+      <view class="note pad" wx:if="{{!mine}}">{{item.reviewer || '管理员'}} 处理　{{item.before}} → {{item.after}}</view>
+      <view class="label">处理理由</view>
+      <view class="break content">{{item.feedback}}</view>
+    </view>
+    <view wx:elif="{{mine}}" class="card">
+      <view class="title">等待管理员核实</view>
+      <view wx:if="{{item.needsReviewer}}" class="note pad">本圈暂无可独立处理此案的管理员。举报已保留，待其他管理员接手。</view>
+      <view class="note pad">处理结果会发送到消息中心。即使原内容已下架，你也可以在这里查看进度。</view>
+    </view>
+    <view wx:else class="card">
+      <view class="title">处理方式</view>
+      <view wx:if="{{item.locked}}" class="note pad">正在确认合办转场。如需隐藏或取消，请待转场结束后刷新。</view>
+      <view wx:elif="{{item.kind==='event' && !item.options.cancel}}" class="note pad">已核验、已结案或已取消的活动不能再取消。</view>
+      <view wx:for="{{actions}}" wx:key="key" data-key="{{item.key}}" catchtap="choose" class="option {{choice===item.key?'chosen':''}}">
+        <view class="between"><text>{{item.label}}</text><text class="mark">{{choice===item.key?'✓':''}}</text></view>
+        <view class="note">{{item.hint}}</view>
+      </view>
+      <view class="between pad"><text>处理理由</text><text class="time">{{reason.length}} / 200</text></view>
+      <textarea class="pad" maxlength="200" placeholder="说明核实情况与处理依据" bindinput="input" value="{{reason}}" disabled="{{busy}}" cursor-spacing="80"/>
+      <view class="note pad">理由会反馈给举报人。请勿写入个人信息和具体集合点。</view>
+      <button class="pad {{choice==='cancel'?'danger':'primary'}}" catchtap="submit" disabled="{{busy || !choice || !reason.length}}" loading="{{busy}}">确认处理并反馈</button>
+    </view>
+    <view class="time break">举报编号　{{item.reportId}}</view>
+  </block>
+</view>
+<view wx:elif="{{busy}}" class="empty">正在读取举报记录…</view>
+<view wx:else class="wrap"><view class="empty">暂时无法查看举报记录</view><button catchtap="reload">重新加载</button></view>

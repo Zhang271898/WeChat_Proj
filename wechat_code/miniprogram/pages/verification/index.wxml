@@ -1,0 +1,82 @@
+<view class="wrap">
+  <view wx:if="{{form}}" class="card">
+    <view class="pill">{{form.label}}</view>
+    <view class="title pad break">{{form.title}}</view>
+    <view class="note">{{form.when}} · {{form.role || '不限岗位'}}</view>
+    <view class="pad break" wx:if="{{form.removal}}">{{form.removed}} · {{form.removalReason}}</view>
+    <view class="pad" wx:else>原核验 · {{form.mark}}</view>
+    <view wx:if="{{form.applicant}}" class="explain break">{{form.applicant}} · {{form.reason}}</view>
+    <view class="label">{{form.kind==='apply'?'申请说明':'复核说明'}}</view>
+    <textarea maxlength="300" value="{{reason}}" placeholder="请说明事实和依据，勿填写集合点或联系方式" bindinput="input" cursor-spacing="50" disabled="{{busy}}"/>
+    <view class="note pad">{{form.hint}}</view>
+    <view class="row gap pad">
+      <button disabled="{{busy}}" bindtap="cancel">返回</button>
+      <button class="grow primary" loading="{{busy}}" disabled="{{busy || !reason}}" bindtap="submit">确认提交</button>
+    </view>
+  </view>
+  <block wx:elif="{{ready}}">
+    <block wx:if="{{eligible.length}}">
+      <view class="heading">可申请</view>
+      <view class="card" wx:for="{{eligible}}" wx:key="index">
+        <view class="between gap"><text class="title grow break">{{item.title}}</text><text class="pill">{{item.kindLabel}}</text></view>
+        <view class="note">{{item.when}} · {{item.role || '不限岗位'}}</view>
+        <view wx:if="{{item.removal}}" class="explain break">{{item.removed}} · {{item.removalReason}}</view>
+        <view wx:else class="explain">{{item.mark}}。补签请在结案前提交，结案后可从“我的履约”申诉。</view>
+        <button wx:if="{{item.canApply}}" class="primary pad" disabled="{{busy}}" bindtap="choose" data-kind="apply" data-i="{{index}}">{{item.removal?'申请移除复核':'申请补签'}}</button>
+        <view wx:else class="note pad">暂无可独立复核的管理员，请联系圈子管理员配置其他处理人。</view>
+      </view>
+    </block>
+    <block wx:if="{{checks.length}}">
+      <view class="heading">到场核验</view>
+      <view class="note">你是以下场次的指定核验人。仅列出可由你核验的成员。</view>
+      <view class="card pad" wx:for="{{checks}}" wx:key="index">
+        <view class="title break">{{item.title}}</view>
+        <view class="note">{{item.when}} · 规则 V{{item.ruleVersion}}</view>
+        <view class="between pad gap"><text class="grow break">{{item.participant}}　{{item.role}}</text><text class="pill">{{item.mark}}</text></view>
+        <view class="row gap pad">
+          <button class="grow primary" disabled="{{busy || item.attendance==='present'}}" data-i="{{index}}" data-attendance="present" bindtap="mark">已到场</button>
+          <button class="grow danger" disabled="{{busy || item.attendance==='absent'}}" data-i="{{index}}" data-attendance="absent" bindtap="mark">未到场</button>
+        </view>
+      </view>
+    </block>
+    <block wx:if="{{reviews.length}}">
+      <view class="heading">独立复核</view>
+      <view class="card" wx:for="{{reviews}}" wx:key="caseId">
+        <view class="between gap"><text class="title grow break">{{item.title}}</text><text class="pill">{{item.label}}</text></view>
+        <view class="note">{{item.when}} · 规则 V{{item.ruleVersion}}</view>
+        <view class="label break">{{item.applicant}} · {{item.kindLabel}}</view>
+        <view class="note break" wx:if="{{item.removal}}">{{item.removed}} · {{item.removalReason}} · {{item.waiting?'原候补':'原正式报名'}} {{item.role}}</view>
+        <view class="note break" wx:else>原核验 · {{item.mark}} · {{item.role || '不限岗位'}}</view>
+        <view class="explain break">{{item.submitted}}　{{item.reason}}</view>
+        <block wx:if="{{item.status==='pending'}}">
+          <view class="row gap pad">
+            <button class="grow primary" data-kind="decide" data-decision="approve" data-i="{{index}}" bindtap="choose" disabled="{{busy}}">{{item.removal?(item.waiting?'恢复候补':'恢复报名'):'通过补签'}}</button>
+            <button class="grow danger" data-kind="decide" data-decision="reject" data-i="{{index}}" bindtap="choose" disabled="{{busy}}">驳回</button>
+          </view>
+          <button wx:if="{{item.removal}}" class="pad acknowledge" data-kind="decide" data-decision="acknowledge" data-i="{{index}}" bindtap="choose" disabled="{{busy}}">认定移除有误，不恢复名额</button>
+        </block>
+        <view wx:elif="{{item.feedback}}" class="note pad break">{{item.decided}} · {{item.feedback}}</view>
+      </view>
+    </block>
+    <block wx:if="{{items.length}}">
+      <view class="heading">我的申请</view>
+      <view class="card" wx:for="{{items}}" wx:key="caseId">
+        <view class="between gap"><text class="title grow break">{{item.title}}</text><text class="tag">{{item.label}}</text></view>
+        <view class="note">{{item.kindLabel}} · {{item.submitted}} · {{item.reviewer}}</view>
+        <view class="explain break">{{item.reason}}</view>
+        <button wx:if="{{item.status==='pending'}}" class="pad" bindtap="withdraw" data-id="{{item.caseId}}" disabled="{{busy}}">撤回申请</button>
+        <view wx:if="{{item.feedback}}" class="pad break">复核说明 · {{item.feedback}}</view>
+        <view wx:if="{{item.decided}}" class="note pad">{{item.decided}}</view>
+        <view wx:if="{{item.removal && item.status==='approve'}}" class="note pad">请在日程查看当前名额和确认要求。</view>
+      </view>
+    </block>
+    <view wx:if="{{!eligible.length && !checks.length && !items.length && !reviews.length}}" class="card empty">
+      <view class="title">暂无核验与复核事项</view>
+      <view class="note pad">已确认参加的成员可在活动开始后、结案前申请补签。被发起人移除后可在这里申请独立复核。</view>
+    </view>
+  </block>
+  <view wx:elif="{{!busy}}" class="empty">
+    <view class="note">无法查看相关记录，请核对当前身份。</view>
+    <button class="pad" bindtap="reload">重新加载</button>
+  </view>
+</view>

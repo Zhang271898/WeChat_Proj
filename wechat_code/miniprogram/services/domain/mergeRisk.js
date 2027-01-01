@@ -1,22 +1,23 @@
 // 按圈子和类别汇总，不输出个人信用分。风险提示不参与报名资格、合办阈值或最终成行判断。
 const DAY = 86400000
-function history(s, orgId, category, now) {
-  const closed = new Set(
+function history(s, orgId, category, now, visit) {
+  const closed = new Map(
     s.notices
       .filter(
         (n) =>
           n.orgId === orgId &&
           n.category === category &&
           n.kind === 'event' &&
-          n.closedAt &&
+          n.closedAt && n.closedAt <= now &&
           !n.cancelledAt &&
           n.state !== 'cancelled'
       )
-      .map((n) => n.id)
+      .map((n) => [n.id, n])
   )
   const key = (r) => JSON.stringify([r.eventId, r.userId])
   const skip = new Set(
-    (s.appeals || []).filter((a) => a.orgId === orgId && a.status === 'pending').map(key)
+    (s.appeals || []).filter((a) =>
+      a.orgId === orgId && (a.status === 'pending' || a.decidedAt > now)).map(key)
   )
   const events = new Set(),
     people = new Set()
@@ -28,6 +29,7 @@ function history(s, orgId, category, now) {
       r.orgId !== orgId ||
       r.category !== category ||
       r.role !== 'member' ||
+      !r.userId ||
       !closed.has(r.eventId) ||
       !['present', 'absent'].includes(r.result) ||
       !Number.isFinite(r.closedAt) ||
@@ -40,6 +42,7 @@ function history(s, orgId, category, now) {
     events.add(r.eventId)
     people.add(r.userId)
     const w = Math.pow(0.5, days / 90)
+    if (visit) visit(r, w, closed.get(r.eventId))
     weight += w
     if (r.result === 'present') present += w
     samples++
@@ -75,4 +78,4 @@ function assess(s, m, now, advice, stats) {
   else result.hint = '预计可达到最低人数，仍须成员逐一确认。'
   return result
 }
-module.exports = { assess }
+module.exports = { assess, history }
